@@ -35,18 +35,20 @@ def _name_key(name: str) -> str:
     return "".join(words[1:] if words[:1] in (["the"], ["a"], ["an"]) else words)
 
 
-def _index(candidates: list[dict]) -> dict[str, dict[str, set[int]]]:
-    index = defaultdict(lambda: defaultdict(set))
+def index(candidates: list[dict]) -> dict[str, dict[str, set[int]]]:
+    """Map each plain film name to the years of every TMDB id that has it."""
+    names = defaultdict(lambda: defaultdict(set))
     for film in candidates:
         for name in film["names"]:
-            index[_name_key(name)][film["tmdb_id"]] |= set(film["years"])
-    return index
+            names[_name_key(name)][film["tmdb_id"]] |= set(film["years"])
+    return names
 
 
-def _match(film: dict, index: dict[str, dict[str, set[int]]]) -> set[str]:
+def match(film: dict, names: dict[str, dict[str, set[int]]]) -> set[str]:
+    """Return the TMDB ids that share a name with the film and are closest to its year."""
     distance = {}
     for name in film["names"]:
-        for tmdb_id, years in index.get(_name_key(name), {}).items():
+        for tmdb_id, years in names.get(_name_key(name), {}).items():
             gap = min((abs(year - film["year"]) for year in years), default=99)
             distance[tmdb_id] = min(gap, distance.get(tmdb_id, 99))
     closest = min(distance.values(), default=99)
@@ -56,9 +58,9 @@ def _match(film: dict, index: dict[str, dict[str, set[int]]]) -> set[str]:
 
 def add_tmdb_ids(films: list[dict], candidates: list[dict], known: dict[str, str]) -> list[str]:
     """Set tmdb_id on each film: from `known` by its line, else by name and year."""
-    index, problems = _index(candidates), []
+    names, problems = index(candidates), []
     for film in films:
-        found = {known[film["line"]]} if film["line"] in known else _match(film, index)
+        found = {known[film["line"]]} if film["line"] in known else match(film, names)
         film["tmdb_id"] = found.pop() if len(found) == 1 else ""
         if found:
             problems.append(f"Reddit post: {film['line']} fits more than one film")

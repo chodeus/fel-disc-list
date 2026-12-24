@@ -132,13 +132,13 @@ def _discs_by_release(docs: dict[str, dict]) -> tuple[dict[str, list[dict]], lis
     return releases, problems
 
 
-def _names(meta: dict, tmdb: dict) -> list[str]:
+def film_names(meta: dict, tmdb: dict) -> list[str]:
     others = (tmdb.get("alternative_titles") or {}).get("titles") or []
     names = [meta.get("Title"), tmdb.get("title"), tmdb.get("original_title")]
     return [name for name in names + [other.get("title") for other in others] if name]
 
 
-def _years(meta: dict, tmdb: dict) -> list[int]:
+def film_years(meta: dict, tmdb: dict) -> list[int]:
     years = (str(meta.get("Year") or ""), (tmdb.get("release_date") or "")[:4])
     return [int(year) for year in years if year.isdigit()]
 
@@ -185,8 +185,8 @@ def parse(files: dict[str, bytes]) -> tuple[list[dict], list[str]]:
                 "title": meta.get("Title") or folder.rpartition("/")[2],
                 "year": str(meta.get("Year") or ""),
                 "poster": tmdb.get("poster_path") or "",
-                "names": _names(meta, tmdb),
-                "years": _years(meta, tmdb),
+                "names": film_names(meta, tmdb),
+                "years": film_years(meta, tmdb),
                 "editions": editions[folder],
             }
         )

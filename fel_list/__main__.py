@@ -8,7 +8,7 @@ from collections import Counter
 from datetime import date
 from pathlib import Path
 
-from . import discdb, merge, page, reddit
+from . import discdb, merge, page, reddit, tmdb
 
 MAX_DROP = 0.05
 KNOWN_IDS = Path(__file__).with_name("reddit_ids.json")
@@ -56,14 +56,29 @@ def _report(entries: list[dict], previous: list[dict], problems: list[str]) -> N
         print(f"warning: {problem}", file=sys.stderr)
 
 
+def _add_tmdb(films: list[dict], known_ids: set[str], args: argparse.Namespace) -> tuple:
+    token, cache = args.tmdb_token, args.tmdb_cache
+    films = [film for film in films if film["tmdb_id"] not in known_ids]
+    titles, saved, problems = tmdb.look_up(
+        films,
+        token.read_text(encoding="utf-8").strip() if token.exists() else "",
+        json.loads(cache.read_text(encoding="utf-8")) if cache.exists() else {},
+    )
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    _write(cache, json.dumps(saved, ensure_ascii=False, indent=1) + "\n")
+    return titles, problems
+
+
 def _build(args: argparse.Namespace) -> tuple[list[dict], list[str]]:
     old_rows = [] if args.without_old else json.loads(args.old.read_text(encoding="utf-8"))
     films, problems = reddit.parse(args.reddit.read_text(encoding="utf-8"))
     known = json.loads(KNOWN_IDS.read_text(encoding="utf-8"))
     titles, scan_problems = discdb.parse(discdb.download(args.cache, args.source))
     problems += scan_problems
-    problems += reddit.add_tmdb_ids(films, merge.candidates(titles, old_rows), known)
-    return merge.combine(titles, films, old_rows), problems
+    candidates = merge.candidates(titles, old_rows)
+    problems += reddit.add_tmdb_ids(films, candidates, known)
+    found, lookup_problems = _add_tmdb(films, {film["tmdb_id"] for film in candidates}, args)
+    return merge.combine(titles + found, films, old_rows), problems + lookup_problems
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -74,6 +89,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, default=Path("out"))
     parser.add_argument("--cache", type=Path, default=Path(".cache/discdb"))
     parser.add_argument("--source", default=discdb.REPO_URL, help="git address of the disc data")
+    parser.add_argument("--tmdb-token", type=Path, default=Path("local/tmdb-token.txt"))
+    parser.add_argument("--tmdb-cache", type=Path, default=Path(".cache/tmdb.json"))
     parser.add_argument("--accept-drop", action="store_true", help="save even if titles vanished")
     args = parser.parse_args(argv)
 
