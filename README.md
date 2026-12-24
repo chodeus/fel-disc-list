@@ -48,5 +48,7 @@ and publishes it with GitHub Pages. It needs the repository secret `TMDB_TOKEN`.
 `npm run dev` in `reddit-reader/` uploads the app, and sends any new domain in `devvit.json` to Reddit for
 review.
 
+`fel_list/tmdb-logo.svg` is TMDB's own logo and is not under this repository's licence.
+
 The old list and `local/posters/` come from a project with no licence, so git ignores `local/`: do not
 publish them, or an `out/` built from them, without the owner's permission.
