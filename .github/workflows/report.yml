@@ -2,7 +2,7 @@ name: Check a disc report
 
 on:
   issues:
-    types: [opened, edited, labeled]
+    types: [opened, edited, labeled, unlabeled, closed]
 
 permissions: {}
 
@@ -10,7 +10,7 @@ jobs:
   check:
     if: >-
       contains(github.event.issue.labels.*.name, 'disc report') &&
-      (github.event.action != 'labeled' || github.event.label.name == 'approved')
+      (!github.event.label || github.event.label.name == 'approved')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     concurrency:
@@ -33,7 +33,7 @@ jobs:
             -F owner='{owner}' -F repo='{repo}' -F number="$ISSUE" > "$RUNNER_TEMP/issue.json"
           python3 -m fel_list.reports "$RUNNER_TEMP/issue.json" "$RUNNER_TEMP/comment.md" >> "$GITHUB_OUTPUT"
       - if: steps.check.outputs.action == 'undo'
-        run: gh issue edit "$ISSUE" --remove-label approved && gh issue reopen "$ISSUE"
+        run: gh issue reopen "$ISSUE" && gh issue edit "$ISSUE" --remove-label approved
       - if: steps.check.outputs.action == 'accept'
         run: gh issue close "$ISSUE" --reason completed
       - run: gh issue comment "$ISSUE" --edit-last --create-if-none --body-file "$RUNNER_TEMP/comment.md"

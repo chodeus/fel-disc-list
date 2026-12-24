@@ -17,7 +17,7 @@ Posters and film ids come from [TMDB](https://www.themoviedb.org/).
 | Disc scan shows FEL | A scan shows FEL on the main film or an episode |
 | Reported FEL | No scan shows FEL, but a person checked a disc and showed the proof |
 | On the Reddit list | The Reddit post names it; no scan or report shows a Dolby Vision layer |
-| On the Reddit list, but the scanned disc is MEL | The Reddit post names it, but every scan and report so far shows MEL. Another disc of the film can still be FEL |
+| On the Reddit list, but the checked disc is MEL | The Reddit post names it, but every scan and report so far shows MEL. Another disc of the film can still be FEL |
 
 The Reddit post drops a FEL film when a better MEL disc comes out, so a film missing there can still
 be FEL.
