@@ -1,0 +1,21 @@
+[project]
+name = "fel-disc-list"
+version = "0.1.0"
+description = "4K Blu-rays with a Dolby Vision Profile 7 full enhancement layer (FEL)"
+requires-python = ">=3.12"
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.8"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "C901"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S603", "S607"]

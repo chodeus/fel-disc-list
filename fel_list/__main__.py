@@ -1,0 +1,97 @@
+"""Build the list and its page: python -m fel_list."""
+
+import argparse
+import json
+import os
+import sys
+from collections import Counter
+from datetime import date
+from pathlib import Path
+
+from . import discdb, merge, page, reddit
+
+MAX_DROP = 0.05
+KNOWN_IDS = Path(__file__).with_name("reddit_ids.json")
+
+
+class DropError(RuntimeError):
+    """Far fewer titles from one source than last time."""
+
+
+def _scanned(entries: list[dict]) -> dict[tuple[str, str], str]:
+    rows = (entry for entry in entries if entry["status"] == "scanned")
+    return {(entry["type"], entry["tmdb_id"]): entry["title"] for entry in rows}
+
+
+def _source_counts(entries: list[dict]) -> dict[str, int]:
+    on_reddit = [e for e in entries if any(x["source"] == merge.REDDIT for x in e["editions"])]
+    return {"with a FEL scan": len(_scanned(entries)), "on the Reddit list": len(on_reddit)}
+
+
+def check_drop(entries: list[dict], previous: list[dict]) -> None:
+    before = _source_counts(previous)
+    for label, now in _source_counts(entries).items():
+        if not now or now < before[label] * (1 - MAX_DROP):
+            raise DropError(f"titles {label} fell from {before[label]} to {now}")
+
+
+def _write(path: Path, text: str) -> None:
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(text, encoding="utf-8")
+    os.replace(temporary, path)
+
+
+def _report(entries: list[dict], previous: list[dict], problems: list[str]) -> None:
+    counts = Counter(entry["status"] for entry in entries)
+    print(
+        f"{len(entries)} titles: {counts['scanned']} with a FEL scan, {counts['reddit']} on the "
+        f"Reddit list, {counts['old']} on the old list only, {counts['check']} to check"
+    )
+    print(f"{sum(not entry['tmdb_id'] for entry in entries)} titles have no TMDB match yet")
+    if previous:
+        before = _scanned(previous)
+        new = [title for key, title in _scanned(entries).items() if key not in before]
+        print(f"New FEL scans since the last run: {', '.join(new) or 'none'}")
+    for problem in problems:
+        print(f"warning: {problem}", file=sys.stderr)
+
+
+def _build(args: argparse.Namespace) -> tuple[list[dict], list[str]]:
+    old_rows = [] if args.without_old else json.loads(args.old.read_text(encoding="utf-8"))
+    films, problems = reddit.parse(args.reddit.read_text(encoding="utf-8"))
+    known = json.loads(KNOWN_IDS.read_text(encoding="utf-8"))
+    titles, scan_problems = discdb.parse(discdb.download(args.cache, args.source))
+    problems += scan_problems
+    problems += reddit.add_tmdb_ids(films, merge.candidates(titles, old_rows), known)
+    return merge.combine(titles, films, old_rows), problems
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="fel_list", description=__doc__)
+    parser.add_argument("--old", type=Path, default=Path("local/old-list.json"))
+    parser.add_argument("--without-old", action="store_true", help="leave the old list out")
+    parser.add_argument("--reddit", type=Path, default=Path("local/reddit-post.txt"))
+    parser.add_argument("--out", type=Path, default=Path("out"))
+    parser.add_argument("--cache", type=Path, default=Path(".cache/discdb"))
+    parser.add_argument("--source", default=discdb.REPO_URL, help="git address of the disc data")
+    parser.add_argument("--accept-drop", action="store_true", help="save even if titles vanished")
+    args = parser.parse_args(argv)
+
+    list_file = args.out / "list.json"
+    try:
+        previous = json.loads(list_file.read_text(encoding="utf-8")) if list_file.exists() else []
+        entries, problems = _build(args)
+        if not args.accept_drop:
+            check_drop(entries, previous)
+        args.out.mkdir(parents=True, exist_ok=True)
+        _write(args.out / "index.html", page.render(entries, date.today()))
+        _write(list_file, json.dumps(entries, ensure_ascii=False, indent=1) + "\n")
+    except (OSError, ValueError, discdb.SourceError, reddit.PostError, DropError) as error:
+        print(f"Stopped, the last good files are unchanged: {error}", file=sys.stderr)
+        return 1
+    _report(entries, previous, problems)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,65 @@
+"""Read the film list from the top post of the r/CoreElecOS thread."""
+
+import re
+import unicodedata
+from collections import defaultdict
+
+THREAD_URL = (
+    "https://www.reddit.com/r/CoreElecOS/comments/1j3lgw2/list_of_dolby_vision_p7fel_films/"
+)
+START = "List of P7-FEL films:"
+FILM = re.compile(r"(.+?)\s*\[(\d{4})\]")
+
+
+class PostError(RuntimeError):
+    """The post does not hold a film list."""
+
+
+def parse(post: str) -> tuple[list[dict], list[str]]:
+    """Return the films in the post, and every line that could not be read."""
+    lines = [line.strip() for line in post.partition(START)[2].splitlines()]
+    films, problems = [], []
+    for line in filter(None, lines):
+        if match := FILM.fullmatch(line):
+            films.append({"line": line, "names": match[1].split(" AKA "), "year": int(match[2])})
+        else:
+            problems.append(f"Reddit post: cannot read the line {line!r}")
+    if not films:
+        raise PostError(f"the Reddit post has no films after {START!r}")
+    return films, problems
+
+
+def _name_key(name: str) -> str:
+    folded = unicodedata.normalize("NFKD", name.casefold().replace("&", " and "))
+    words = re.sub(r"[^\w\s]", "", folded).split()
+    return "".join(words[1:] if words[:1] in (["the"], ["a"], ["an"]) else words)
+
+
+def _index(candidates: list[dict]) -> dict[str, dict[str, set[int]]]:
+    index = defaultdict(lambda: defaultdict(set))
+    for film in candidates:
+        for name in film["names"]:
+            index[_name_key(name)][film["tmdb_id"]] |= set(film["years"])
+    return index
+
+
+def _match(film: dict, index: dict[str, dict[str, set[int]]]) -> set[str]:
+    distance = {}
+    for name in film["names"]:
+        for tmdb_id, years in index.get(_name_key(name), {}).items():
+            gap = min((abs(year - film["year"]) for year in years), default=99)
+            distance[tmdb_id] = min(gap, distance.get(tmdb_id, 99))
+    closest = min(distance.values(), default=99)
+    # Release years differ by one between countries; more than that is another film.
+    return {tmdb_id for tmdb_id, gap in distance.items() if gap == closest <= 1}
+
+
+def add_tmdb_ids(films: list[dict], candidates: list[dict], known: dict[str, str]) -> list[str]:
+    """Set tmdb_id on each film: from `known` by its line, else by name and year."""
+    index, problems = _index(candidates), []
+    for film in films:
+        found = {known[film["line"]]} if film["line"] in known else _match(film, index)
+        film["tmdb_id"] = found.pop() if len(found) == 1 else ""
+        if found:
+            problems.append(f"Reddit post: {film['line']} fits more than one film")
+    return problems

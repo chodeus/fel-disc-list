@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FEL disc list</title>
+<style>
+:root { color-scheme: light dark; --bg: #f5f5f3; --card: #fff; --text: #1d1e20; --soft: #5d6167;
+  --line: #d9dadb; --scanned: #0b6b3a; --reddit: #1f5fa8; --old: #4b5563; --check: #a33a00; }
+@media (prefers-color-scheme: dark) { :root { --bg: #131416; --card: #1d1f22; --text: #ececec;
+  --soft: #a6abb2; --line: #33363b; --scanned: #6fd39b; --reddit: #8fbdf0; --old: #b6bcc5; --check: #ffab7a; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, sans-serif; }
+header, main, footer { max-width: 1240px; margin: 0 auto; padding: 0 20px; }
+header { padding-top: 28px; }
+h1 { font-size: 26px; margin: 0 0 4px; }
+p { margin: 0 0 14px; color: var(--soft); max-width: 70ch; }
+form { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 10px; }
+input, select { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line);
+  border-radius: 6px; padding: 8px 10px; min-height: 40px; }
+input { flex: 1 1 240px; }
+#cards { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  align-items: start; padding: 0; margin: 0 0 32px; list-style: none; }
+#cards > li { background: var(--card); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.poster { display: grid; place-items: center; aspect-ratio: 2 / 3; background: var(--line);
+  color: var(--soft); text-align: center; padding: 0 12px; }
+img.poster { width: 100%; height: auto; object-fit: cover; padding: 0; }
+.body { padding: 10px 12px 12px; }
+h2 { font-size: 15px; line-height: 1.3; margin: 0 0 2px; overflow-wrap: anywhere; }
+.meta { color: var(--soft); font-size: 13px; }
+.scanned { color: var(--scanned); } .reddit { color: var(--reddit); } .old { color: var(--old); } .check { color: var(--check); }
+.status { font-size: 13px; font-weight: 600; }
+details { font-size: 13px; margin-top: 6px; }
+summary { cursor: pointer; padding: 4px 0; }
+details ul { margin: 0; padding: 0; list-style: none; }
+details li { border-top: 1px solid var(--line); padding: 7px 0; overflow-wrap: anywhere; }
+a { color: inherit; }
+</style>
+</head>
+<body>
+<header>
+<h1>FEL disc list</h1>
+<p>4K Blu-rays with a Dolby Vision Profile 7 full enhancement layer. Built {{BUILT}}.</p>
+<form id="filters">
+<input id="search" type="search" placeholder="Search by title or year" aria-label="Search by title or year">
+<select id="status" aria-label="Evidence"></select>
+<select id="type" aria-label="Type"><option value="">Films and TV</option><option value="movie">Films</option><option value="tv">TV</option></select>
+<select id="sort" aria-label="Sort"><option value="date">Newest disc first</option><option value="title">Title</option><option value="year">Newest film first</option></select>
+</form>
+<p id="count" aria-live="polite"></p>
+</header>
+<main><ul id="cards"></ul></main>
+<footer><p>Disc scans: <a href="https://github.com/TheDiscDb/data">TheDiscDb</a> (MIT). Film list:
+<a href="https://www.reddit.com/r/CoreElecOS/comments/1j3lgw2/list_of_dolby_vision_p7fel_films/">r/CoreElecOS</a>. Posters:
+<a href="https://www.themoviedb.org">TMDB</a>. This page is not endorsed or certified by TMDB.</p></footer>
+<script type="application/json" id="data">{{DATA}}</script>
+<script>
+const entries = JSON.parse(document.getElementById('data').textContent);
+const STATUS = { scanned: 'Disc scan shows FEL', reddit: 'On the Reddit list', old: 'Old list only',
+  check: 'Check: scans show MEL' };
+const $ = id => document.getElementById(id);
+const make = (tag, className, text) => {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text) node.textContent = text;
+  return node;
+};
+// Dates come from the FEL scan when there is one, otherwise from every edition.
+const discDate = entry => {
+  const fel = entry.editions.filter(edition => edition.layer === 'FEL' && edition.date);
+  return (fel.length ? fel : entry.editions).map(edition => edition.date).sort().at(-1) || '';
+};
+const link = (url, text) => {
+  if (!/^https?:\/\//.test(url)) return make('span', '', text);
+  const node = make('a', '', text);
+  node.href = url;
+  node.rel = 'noopener noreferrer';
+  return node;
+};
+function poster(entry) {
+  const fallback = () => make('div', 'poster', 'No poster');
+  if (!entry.poster) return fallback();
+  const image = make('img', 'poster');
+  image.loading = 'lazy';
+  image.alt = '';
+  image.onerror = () => image.replaceWith(fallback());
+  image.src = entry.poster;
+  return image;
+}
+function edition(item) {
+  const row = make('li');
+  row.append(make('strong', '', [item.name, item.layer].filter(Boolean).join(' · ')));
+  if (item.date) row.append(make('div', 'meta', `Disc date ${item.date}`));
+  if (item.audio.length) row.append(make('div', '', item.audio.join(', ')));
+  row.append(link(item.url, item.source));
+  return row;
+}
+function card(entry) {
+  const item = make('li'), body = make('div', 'body'), more = make('details'), list = make('ul');
+  const heading = make('h2');
+  const kind = entry.type === 'tv' ? 'tv' : 'movie';
+  const page = entry.tmdb_id && `https://www.themoviedb.org/${kind}/${encodeURIComponent(entry.tmdb_id)}`;
+  heading.append(link(page, entry.title));
+  const date = discDate(entry);
+  body.append(heading, make('div', 'meta', [entry.year, date && `disc ${date}`].filter(Boolean).join(' · ')),
+    make('div', `status ${entry.status}`, STATUS[entry.status]));
+  list.append(...entry.editions.map(edition));
+  more.append(make('summary', '', 'Editions and audio'), list);
+  body.append(more);
+  item.append(poster(entry), body);
+  return item;
+}
+const plain = text => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+const order = {
+  title: () => 0,
+  // A title with no disc date sorts by its film year.
+  date: (a, b) => (b.date || b.entry.year).localeCompare(a.date || a.entry.year),
+  year: (a, b) => b.entry.year.localeCompare(a.entry.year),
+};
+const rows = entries.map(entry => ({ entry, date: discDate(entry), node: card(entry),
+  text: plain([entry.title, entry.year, ...entry.editions.map(item => item.name)].join(' ')) }));
+function show() {
+  const words = plain($('search').value).split(/\s+/).filter(Boolean);
+  const found = rows.filter(({ entry, text }) =>
+    (!$('status').value || entry.status === $('status').value) &&
+    (!$('type').value || entry.type === $('type').value) && words.every(word => text.includes(word)));
+  found.sort(order[$('sort').value]);
+  $('cards').replaceChildren(...found.map(row => row.node));
+  $('count').textContent = found.length ? `${found.length} of ${entries.length} titles` : 'No title matches.';
+}
+$('status').append(new Option('All evidence', ''), ...Object.entries(STATUS).map(([value, label]) =>
+  new Option(`${label} (${entries.filter(entry => entry.status === value).length})`, value)));
+$('filters').addEventListener('input', show);
+$('filters').addEventListener('submit', event => event.preventDefault());
+show();
+</script>
+</body>
+</html>
