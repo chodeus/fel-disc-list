@@ -15,7 +15,7 @@ Posters and film ids come from [TMDB](https://www.themoviedb.org/).
 |---|---|
 | Disc scan shows FEL | A scan shows FEL on the main film or an episode |
 | On the Reddit list | The Reddit post names it; no scan shows a Dolby Vision layer |
-| Check: scans show MEL | The Reddit post names it, but every scan shows MEL |
+| On the Reddit list, but the scanned disc is MEL | The Reddit post names it, but every scan so far shows MEL. Another disc of the film can still be FEL |
 
 The Reddit post drops a FEL film when a better MEL disc comes out, so a film missing there can still
 be FEL.
@@ -23,7 +23,7 @@ be FEL.
 ## Use it with Radarr
 
 `https://chodeus.github.io/fel-disc-list/radarr.json` holds every film on the list, without the TV shows
-and the films marked "Check".
+and the films where the scanned disc is MEL.
 
 1. In Radarr, open **Settings → Import Lists**, click **+** and choose **Custom Lists**.
 2. Paste the address above into **List URL**.
