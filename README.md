@@ -34,5 +34,9 @@ be FEL.
 If the number of titles from the scans or from Reddit falls by more than 5%, the run stops and keeps
 the last good files. Use `--accept-drop` when the fall is real.
 
+`reddit-reader/` is a small Reddit app that will replace the pasted post. For now it only adds a
+moderator menu button, "Read the FEL list", that shows how many films it could read. It has not run on
+Reddit yet, and it sends nothing out. Test it with `npm test` in that folder.
+
 The old list and `local/posters/` come from a project with no licence, so git ignores `local/`: do not
 publish them, or an `out/` built from them, without the owner's permission.

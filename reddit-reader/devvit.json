@@ -1,0 +1,18 @@
+{
+  "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
+  "name": "fel-list-reader",
+  "server": { "dir": "dist/server", "entry": "index.cjs" },
+  "menu": {
+    "items": [
+      {
+        "label": "Read the FEL list",
+        "description": "Read the film list post and show how many films it holds.",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/read-list"
+      }
+    ]
+  },
+  "scripts": { "build": "vite build", "dev": "vite build --watch" },
+  "permissions": { "reddit": true }
+}
