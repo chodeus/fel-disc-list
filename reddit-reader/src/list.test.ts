@@ -10,11 +10,12 @@ test('reads films from plain and markdown lines after the heading only', () => {
     'Plain [2001]',
     '* Bullet AKA M\\*A\\*S\\*H \\[1970\\]',
     'Lock, Stock &amp; Barrel \\[1998\\]',
+    '3. 10 Cloverfield Lane \\[2016\\]',
     'A closing note',
   ].join('\n');
 
   assert.deepEqual(readList(body), {
-    films: ['Plain [2001]', 'Bullet AKA M*A*S*H [1970]', 'Lock, Stock & Barrel [1998]'],
+    films: ['Plain [2001]', 'Bullet AKA M*A*S*H [1970]', 'Lock, Stock & Barrel [1998]', '10 Cloverfield Lane [2016]'],
     others: ['A closing note'],
   });
 });
