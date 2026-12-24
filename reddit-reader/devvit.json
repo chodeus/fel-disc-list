@@ -1,6 +1,6 @@
 {
   "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
-  "name": "fel-list-reader",
+  "name": "<% name %>",
   "server": { "dir": "dist/server", "entry": "index.cjs" },
   "menu": {
     "items": [
