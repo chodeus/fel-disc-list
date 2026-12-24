@@ -125,7 +125,8 @@ def test_film_that_no_source_knows_gets_its_details_from_tmdb(tmdb, with_reports
     killing = entries["The Killing"]
     assert (killing["year"], killing["status"]) == ("1956", "reported")
     assert killing["poster"] == "https://image.tmdb.org/t/p/w342/247.jpg"
-    assert "Report #8 is left out: no details of TMDB film 999" in capsys.readouterr().err
+    warnings = capsys.readouterr().err
+    assert "Report #8 is left out: no details of TMDB film 999" in warnings
 
 
 def test_reported_film_stays_when_tmdb_fails_on_a_reddit_film(tmdb, with_reports):  # noqa: F811
@@ -153,7 +154,8 @@ def test_report_changed_after_approval_is_left_out(source, with_reports, capsys,
     code, entries = with_reports(issue(12, body(), edited=edited))
 
     assert (code, "Killing" in entries) == (0, kept)
-    assert ("Report #12 was changed after it was approved" in capsys.readouterr().err) != kept
+    warnings = capsys.readouterr().err
+    assert ("Report #12 was changed after it was approved" in warnings) != kept
 
 
 def new(text, **changes):
