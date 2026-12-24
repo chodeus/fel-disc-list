@@ -4,8 +4,8 @@
 uv run python -m fel_list
 ```
 
-This writes `out/index.html` and `out/list.json` from three sources. It needs no account; a free TMDB
-token is optional.
+This writes `out/index.html`, `out/list.json` and `out/radarr.json` from three sources. It needs no
+account; a free TMDB token is optional.
 
 - The newest disc scans from [TheDiscDb](https://github.com/TheDiscDb/data) (MIT).
 - `local/reddit-post.txt`: a copy of the top post of the

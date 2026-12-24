@@ -20,6 +20,26 @@ Posters and film ids come from [TMDB](https://www.themoviedb.org/).
 The Reddit post drops a FEL film when a better MEL disc comes out, so a film missing there can still
 be FEL.
 
+## Use it with Radarr
+
+`https://chodeus.github.io/fel-disc-list/radarr.json` holds every film on the list, without the TV shows
+and the films marked "Check".
+
+1. In Radarr, open **Settings → Import Lists**, click **+** and choose **Custom Lists**.
+2. Paste the address above into **List URL**.
+3. Turn **Enable Automatic Add** off, or Radarr adds more than 1,200 films. Then click **Test** and **Save**.
+4. Open **Discover**, click **Refresh Lists**, and add the films that you want.
+
+Leave **Clean Library Level** on *Disabled*: some of its settings delete films that are not on a list.
+
+Radarr cannot tell FEL from other Dolby Vision, so choose the release yourself:
+
+1. Use a quality profile that allows **Remux-2160p**. Streaming versions have no FEL.
+2. Look up the film on the [website](https://chodeus.github.io/fel-disc-list/) to see which disc was scanned.
+3. Run an **Interactive Search** and choose a remux of that disc.
+
+## More
+
 To run or change it yourself, see [MAINTAINING.md](MAINTAINING.md).
 
 The code is under the [MIT licence](LICENSE). `fel_list/tmdb-logo.svg` is TMDB's own logo and is not.

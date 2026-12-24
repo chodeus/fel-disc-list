@@ -161,6 +161,35 @@ def test_reddit_remake_and_older_film_are_both_kept(tmp_path, source, build):
     assert corn == [("1999", "old"), ("2020", "reddit")]
 
 
+def test_radarr_file_holds_only_films_with_an_id_that_a_scan_or_reddit_names(
+    tmp_path, source, build
+):
+    source.title("movie/Full (2001)", 1, video(FEL))
+    source.title("movie/Listed (2002)", 2, video(MEL))
+    source.title("series/Show (2003)", 3, video(FEL, "Episode"))
+
+    _, entries = build(old=[old_row("Corn", 5)], reddit=["Listed [2002]", "Nowhere [2004]"])
+
+    assert {t: (e["type"], e["status"], e["tmdb_id"]) for t, e in entries.items()} == {
+        "Full": ("movie", "scanned", "1"),
+        "Listed": ("movie", "check", "2"),
+        "Show": ("tv", "scanned", "3"),
+        "Corn": ("movie", "old", "5"),
+        "Nowhere": ("movie", "reddit", ""),
+    }
+    assert json.loads((tmp_path / "out" / "radarr.json").read_text()) == [{"id": 1}]
+
+
+def test_radarr_file_holds_the_films_that_only_reddit_names(tmp_path, source, build):
+    source.title("movie/Full (2001)", 1, video(FEL))
+    source.title("movie/Plain (2002)", 2, video(""))
+
+    _, entries = build(reddit=["Plain [2002]"])
+
+    assert entries["Plain"]["status"] == "reddit"
+    assert json.loads((tmp_path / "out" / "radarr.json").read_text()) == [{"id": 1}, {"id": 2}]
+
+
 def test_unreadable_reddit_line_is_named(source, build, capsys):
     source.title("movie/Full (2001)", 1, video(FEL))
 

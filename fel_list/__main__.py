@@ -8,7 +8,7 @@ from collections import Counter
 from datetime import date
 from pathlib import Path
 
-from . import discdb, merge, page, reddit, tmdb
+from . import discdb, merge, page, radarr, reddit, tmdb
 
 MAX_DROP = 0.05
 KNOWN_IDS = Path(__file__).with_name("reddit_ids.json")
@@ -114,6 +114,7 @@ def main(argv: list[str] | None = None) -> int:
             check_drop(entries, previous, post_deleted=not films)
         args.out.mkdir(parents=True, exist_ok=True)
         _write(args.out / "index.html", page.render(entries, date.today()))
+        _write(args.out / "radarr.json", json.dumps(radarr.films(entries)) + "\n")
         _write(list_file, json.dumps(entries, ensure_ascii=False, indent=1) + "\n")
     except (OSError, ValueError, discdb.SourceError, reddit.PostError, DropError) as error:
         print(f"Stopped, the last good files are unchanged: {error}", file=sys.stderr)
