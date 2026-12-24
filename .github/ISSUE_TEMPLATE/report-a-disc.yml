@@ -1,0 +1,46 @@
+name: Report a disc
+description: You checked a 4K Blu-ray, or a remux of one, and know if it is FEL or MEL
+title: "Disc: "
+labels: [disc report]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the disc or the remux with [hdrprobe](https://github.com/matthane/hdrprobe), MakeMKV or dovi_tool.
+        MediaInfo cannot tell FEL from MEL.
+
+        An approved FEL report goes on the list. A MEL report shows only when the film is on the list already.
+  - type: input
+    id: film
+    attributes:
+      label: Film
+      description: The film's page on themoviedb.org
+      placeholder: https://www.themoviedb.org/movie/247
+    validations:
+      required: true
+  - type: input
+    id: disc
+    attributes:
+      label: Disc
+      description: The label, edition, year and country. For a remux, the disc that it was made from.
+      placeholder: Kino Lorber 4K, 2022, USA
+    validations:
+      required: true
+  - type: dropdown
+    id: layer
+    attributes:
+      label: Layer
+      options: [FEL, MEL]
+    validations:
+      required: true
+  - type: textarea
+    id: proof
+    attributes:
+      label: Proof
+      description: |
+        Paste the Dolby Vision part of the output for the main film. For hdrprobe, run `hdrprobe --sections dv movie.mkv`.
+        Leave out the file name: this page is public.
+      placeholder: "Profile           7.6 (FEL)"
+      render: text
+    validations:
+      required: true

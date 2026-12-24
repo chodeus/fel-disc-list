@@ -1,0 +1,16 @@
+query ($owner: String!, $repo: String!, $endCursor: String) {
+  repository(owner: $owner, name: $repo) {
+    issues(first: 50, after: $endCursor, labels: ["approved"]) {
+      pageInfo { hasNextPage endCursor }
+      nodes {
+        number
+        url
+        body
+        lastEditedAt
+        timelineItems(last: 100, itemTypes: [LABELED_EVENT]) {
+          nodes { ... on LabeledEvent { createdAt label { name } } }
+        }
+      }
+    }
+  }
+}

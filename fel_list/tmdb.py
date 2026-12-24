@@ -2,6 +2,7 @@
 
 import json
 from datetime import date, timedelta
+from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
@@ -68,9 +69,14 @@ def _search(token: str, film: dict) -> dict | None:
 
 
 def _fetch(token: str, film: dict) -> dict | None:
-    if film["tmdb_id"]:
+    if not film["tmdb_id"]:
+        return _search(token, film)
+    try:
         return _title(_get(token, f"movie/{film['tmdb_id']}"))
-    return _search(token, film)
+    except HTTPError as error:
+        if error.code == 404:
+            return None
+        raise
 
 
 def look_up(films: list[dict], token: str, saved: dict) -> tuple[list[dict], dict, list[str]]:

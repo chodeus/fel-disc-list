@@ -1,0 +1,35 @@
+name: Check a disc report
+
+on:
+  issues:
+    types: [opened, edited, labeled]
+
+permissions: {}
+
+jobs:
+  check:
+    if: >-
+      contains(github.event.issue.labels.*.name, 'disc report') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'approved')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: report-${{ github.event.issue.number }}
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ISSUE: ${{ github.event.issue.number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: check
+        run: python3 -m fel_list.reports "$GITHUB_EVENT_PATH" "$RUNNER_TEMP/comment.md" >> "$GITHUB_OUTPUT"
+      - if: steps.check.outputs.action == 'undo'
+        run: gh issue edit "$ISSUE" --remove-label approved && gh issue reopen "$ISSUE"
+      - if: steps.check.outputs.action == 'accept'
+        run: gh issue close "$ISSUE" --reason completed
+      - run: gh issue comment "$ISSUE" --edit-last --create-if-none --body-file "$RUNNER_TEMP/comment.md"
