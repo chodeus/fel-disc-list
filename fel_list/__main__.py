@@ -96,7 +96,7 @@ def _build(args: argparse.Namespace, films: list[dict]) -> tuple[list[dict], lis
     sent, report_problems = _read_reports(args)
     known_ids = {film["tmdb_id"] for film in candidates}
     unknown = [film for film in films if film["tmdb_id"] not in known_ids]
-    found, lookup_problems = _add_tmdb(unknown + merge.without_title(sent, titles), args)
+    found, lookup_problems = _add_tmdb(merge.without_title(sent, titles) + unknown, args)
     titles += found
     report_problems += merge.add_reports(titles, sent)
     entries = merge.combine(titles, films, old_rows)

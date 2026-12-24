@@ -26,7 +26,8 @@ the last good files. Use `--accept-drop` when the fall is real.
 ## Disc reports
 
 The form in `.github/ISSUE_TEMPLATE/` makes an issue with the label `disc report`. `report.yml` checks that the
-proof matches the layer, and answers in a comment.
+proof matches the layer, and answers in a comment. The repository needs both labels, `disc report` and
+`approved`: GitHub leaves out a label that does not exist, and then the report gets no answer.
 
 - To accept a report, open its film link, read the proof, and add the label `approved`. The issue closes
   and the next build uses it.
@@ -37,8 +38,8 @@ proof matches the layer, and answers in a comment.
 To use the reports in a run on your own computer, save them first:
 
 ```sh
-gh api graphql --paginate --slurp -F query=@.github/approved-reports.graphql \
-  -F owner='{owner}' -F repo='{repo}' > local/reports.json
+gh api graphql --paginate --slurp -F query=@.github/reports.graphql \
+  -f operationName=Approved -F owner='{owner}' -F repo='{repo}' > local/reports.json
 uv run python -m fel_list --reports local/reports.json
 ```
 

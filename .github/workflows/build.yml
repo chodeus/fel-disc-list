@@ -48,8 +48,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api graphql --paginate --slurp -F query=@.github/approved-reports.graphql \
-            -F owner='{owner}' -F repo='{repo}' > "$RUNNER_TEMP/reports.json"
+          gh api graphql --paginate --slurp -F query=@.github/reports.graphql \
+            -f operationName=Approved -F owner='{owner}' -F repo='{repo}' > "$RUNNER_TEMP/reports.json"
       - name: Build the page
         env:
           TMDB_TOKEN: ${{ secrets.TMDB_TOKEN }}

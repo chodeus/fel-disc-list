@@ -26,15 +26,17 @@ def body(film="https://www.themoviedb.org/movie/247", disc="Kino 4K", layer="FEL
     )
 
 
-def issue(number, text, approved="2026-12-24T10:00:00Z", edited=None):
+def issue(number, text, approved="2026-12-24T10:00:00Z", edited=None, state="OPEN"):
     events = [{"createdAt": "2026-12-24T09:00:00Z", "label": {"name": "disc report"}}]
     if approved:
         events.append({"createdAt": approved, "label": {"name": "approved"}})
     return {
         "number": number,
+        "state": state,
         "url": f"https://github.com/chodeus/fel-disc-list/issues/{number}",
         "body": text,
         "lastEditedAt": edited,
+        "labels": {"nodes": [event["label"] for event in events]},
         "timelineItems": {"nodes": events},
     }
 
@@ -126,6 +128,20 @@ def test_film_that_no_source_knows_gets_its_details_from_tmdb(tmdb, with_reports
     assert "Report #8 is left out: no details of TMDB film 999" in capsys.readouterr().err
 
 
+def test_reported_film_stays_when_tmdb_fails_on_a_reddit_film(tmdb, with_reports):  # noqa: F811
+    tmdb.movies = [movie(247, "The Killing", "1956-06-06")]
+
+    def search(query, year=""):
+        raise OSError("timed out")
+
+    tmdb.search = search
+
+    code, entries = with_reports(issue(7, body()), reddit=["Unknown [2001]"])
+
+    statuses = {title: entry["status"] for title, entry in entries.items()}
+    assert (code, statuses["The Killing"], statuses["Unknown"]) == (0, "reported", "reddit")
+
+
 @pytest.mark.parametrize(
     ("edited", "kept"),
     [(None, True), ("2026-12-24T09:59:59Z", True), ("2026-12-24T10:00:01Z", False)],
@@ -140,37 +156,44 @@ def test_report_changed_after_approval_is_left_out(source, with_reports, capsys,
     assert ("Report #12 was changed after it was approved" in capsys.readouterr().err) != kept
 
 
-def event(action, text, *labels, **changes):
-    names = [{"name": name} for name in ("disc report", *labels)]
-    return {"action": action, "issue": {"body": text, "labels": names}, "changes": changes}
+def new(text, **changes):
+    return issue(5, text, approved=None, **changes)
+
+
+SHOWN = "The proof shows FEL for [film 247](https://www.themoviedb.org/movie/247) on TMDB."
+WAITS = f"Thank you. {SHOWN} The report now waits for approval."
+APPROVED = f"Approved. {SHOWN} The next daily build uses this report."
+HIDDEN = f"<!--\n{body('https://www.themoviedb.org/movie/666')}\n-->\n"
+LATER = "2026-12-24T10:00:01Z"
 
 
 @pytest.mark.parametrize(
-    ("payload", "said", "action"),
+    ("sent", "said", "action"),
     [
-        (event("opened", body()), "now waits for approval", ""),
-        (event("opened", body().replace("\n", "\r\n")), "now waits for approval", ""),
-        (event("opened", body(proof="dvhe.07.06, BL+FEL+RPU")), "now waits for approval", ""),
-        (event("opened", body(film="The Killing")), "**Film** needs a link", ""),
-        (event("opened", body(disc=" ")), "**Disc** is empty", ""),
-        (event("opened", body(layer="None")), "**Layer** must be FEL or MEL", ""),
-        (event("opened", body(proof="BL+EL+RPU")), "shows neither FEL nor MEL", ""),
-        (event("opened", body(proof=HDRPROBE.format("MEL"))), "**Proof** shows MEL", ""),
-        (event("opened", body(proof="7.6 (FEL)\n7.6 (MEL)")), "shows FEL and MEL", ""),
-        (event("opened", body(proof="7.6 (FEL)\n### Layer\nMEL")), "shows FEL and MEL", ""),
-        (event("opened", None), "heading **Film** is missing", ""),
-        (event("labeled", body(), "approved"), "next daily build uses this report", "accept"),
-        (event("labeled", body(film=""), "approved"), "cannot be used yet", "undo"),
-        (event("edited", body(), "approved", body={"from": "x"}), "needs approval again", "undo"),
-        (event("edited", body(), "approved", title={"from": "x"}), "next daily build", "accept"),
-        (event("edited", body(), body={"from": "x"}), "now waits for approval", ""),
+        (new(body()), WAITS, ""),
+        (new(body().replace("\n", "\r\n")), WAITS, ""),
+        (new(body(proof="dvhe.07.06, BL+FEL+RPU"), edited=LATER), WAITS, ""),
+        (new(body(film="The Killing")), "**Film** needs a link", ""),
+        (new(body(disc=" ")), "**Disc** is empty", ""),
+        (new(body(layer="None")), "**Layer** must be FEL or MEL", ""),
+        (new(body(proof="BL+EL+RPU")), "shows neither FEL nor MEL", ""),
+        (new(body(proof=HDRPROBE.format("MEL"))), "**Proof** shows MEL", ""),
+        (new(body(proof="7.6 (FEL)\n7.6 (MEL)")), "shows FEL and MEL", ""),
+        (new(body(proof="7.6 (FEL)\n### Layer\nMEL")), "shows FEL and MEL", ""),
+        (new(""), "heading **Film** is missing", ""),
+        (new(HIDDEN + body()), "The text has a hidden part", ""),
+        (new(body(), state="CLOSED", edited=LATER), "This report is closed", ""),
+        (issue(5, body()), APPROVED, "accept"),
+        (issue(5, body(), state="CLOSED"), APPROVED, "accept"),
+        (issue(5, body(film="")), "cannot be used yet", "undo"),
+        (issue(5, body(), state="CLOSED", edited=LATER), "needs approval again", "undo"),
     ],
 )
-def test_author_is_told_what_happens_next(tmp_path, payload, said, action):
-    sent, comment = tmp_path / "event.json", tmp_path / "comment.md"
-    sent.write_text(json.dumps(payload))
+def test_author_is_told_what_happens_next(tmp_path, sent, said, action):
+    file, comment = tmp_path / "issue.json", tmp_path / "comment.md"
+    file.write_text(json.dumps({"data": {"repository": {"issue": sent}}}))
 
-    command = [sys.executable, "-m", "fel_list.reports", sent, comment]
+    command = [sys.executable, "-m", "fel_list.reports", file, comment]
     result = subprocess.run(
         command, check=True, capture_output=True, text=True, cwd=FORM.parents[2]
     )

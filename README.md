@@ -34,12 +34,13 @@ GitHub account.
 2. Fill in the form: the film, the disc, FEL or MEL, and the output as proof.
 3. After approval, the report is on the page from the next daily build.
 
-An approved MEL report shows only when the film is on the list already.
+An approved MEL report shows only when the film is on the list already. If no scan or report shows FEL, it
+also takes the film out of the Radarr file.
 
 ## Use it with Radarr
 
 `https://chodeus.github.io/fel-disc-list/radarr.json` holds every film on the list, without the TV shows
-and the films where the scanned disc is MEL.
+and the films on the Reddit list where every scan and report so far shows MEL.
 
 1. In Radarr, open **Settings → Import Lists**, click **+** and choose **Custom Lists**.
 2. Paste the address above into **List URL**.

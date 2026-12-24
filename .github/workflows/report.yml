@@ -27,7 +27,11 @@ jobs:
         with:
           persist-credentials: false
       - id: check
-        run: python3 -m fel_list.reports "$GITHUB_EVENT_PATH" "$RUNNER_TEMP/comment.md" >> "$GITHUB_OUTPUT"
+        # The event is old when a run had to wait, so ask for the issue as it is now.
+        run: |
+          gh api graphql -F query=@.github/reports.graphql -f operationName=One \
+            -F owner='{owner}' -F repo='{repo}' -F number="$ISSUE" > "$RUNNER_TEMP/issue.json"
+          python3 -m fel_list.reports "$RUNNER_TEMP/issue.json" "$RUNNER_TEMP/comment.md" >> "$GITHUB_OUTPUT"
       - if: steps.check.outputs.action == 'undo'
         run: gh issue edit "$ISSUE" --remove-label approved && gh issue reopen "$ISSUE"
       - if: steps.check.outputs.action == 'accept'

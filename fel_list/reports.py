@@ -28,6 +28,8 @@ def _answers(body: str) -> list[str]:
 
 def read(body: str) -> dict:
     """Return the TMDB id, the disc and its layer."""
+    if "<!--" in body:
+        raise ReportError("The text has a hidden part. Remove `<!--`.")
     link, disc, layer, proof = _answers(body)
     film = FILM.match(link)
     if not film:
@@ -43,15 +45,20 @@ def read(body: str) -> dict:
     return {"tmdb_id": film[1], "disc": disc, "layer": layer}
 
 
+def _changed(issue: dict) -> bool:
+    """Tell whether the text changed after the last approval."""
+    events = issue["timelineItems"]["nodes"]
+    approvals = [e["createdAt"] for e in events if e["label"]["name"] == APPROVED]
+    return (issue["lastEditedAt"] or "") >= max(approvals, default="")
+
+
 def approved(pages: list[dict]) -> tuple[list[dict], list[str]]:
     """Return the approved reports from GitHub's answer, and why any were left out."""
     reports, problems = [], []
     for page in pages:
         for issue in page["data"]["repository"]["issues"]["nodes"]:
-            events = issue["timelineItems"]["nodes"]
-            times = [e["createdAt"] for e in events if e["label"]["name"] == APPROVED]
-            name, edited = f"Report #{issue['number']}", issue["lastEditedAt"]
-            if edited and edited >= max(times, default=""):
+            name = f"Report #{issue['number']}"
+            if _changed(issue):
                 problems.append(f"{name} was changed after it was approved, so it is left out")
                 continue
             try:
@@ -61,23 +68,27 @@ def approved(pages: list[dict]) -> tuple[list[dict], list[str]]:
     return reports, problems
 
 
-def answer(event: dict) -> tuple[str, str]:
+def answer(issue: dict) -> tuple[str, str]:
     """Return the comment for the author, and what to do: "accept", "undo" or nothing."""
-    issue = event["issue"]
-    is_approved = any(label["name"] == APPROVED for label in issue["labels"])
+    is_approved = any(label["name"] == APPROVED for label in issue["labels"]["nodes"])
     undo = "undo" if is_approved else ""
+    if issue["state"] == "CLOSED" and not is_approved:
+        return "This report is closed. Write a comment if you have better proof.", ""
     try:
-        read(issue["body"] or "")
+        report = read(issue["body"])
     except ReportError as error:
         return f"This report cannot be used yet. {error} Please edit the report.", undo
+    film = f"[film {report['tmdb_id']}](https://www.themoviedb.org/movie/{report['tmdb_id']})"
+    shown = f"The proof shows {report['layer']} for {film} on TMDB."
     if not is_approved:
-        return "Thank you. The proof matches the layer. The report now waits for approval.", ""
-    if event["action"] == "edited" and "body" in event["changes"]:
-        return "The report changed after it was approved, so it needs approval again.", undo
-    return "Approved. The next daily build uses this report.", "accept"
+        return f"Thank you. {shown} The report now waits for approval.", ""
+    if _changed(issue):
+        return f"{shown} The report changed after approval, so it needs approval again.", undo
+    return f"Approved. {shown} The next daily build uses this report.", "accept"
 
 
 if __name__ == "__main__":
-    comment, action = answer(json.loads(Path(sys.argv[1]).read_text(encoding="utf-8")))
+    data = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))["data"]
+    comment, action = answer(data["repository"]["issue"])
     Path(sys.argv[2]).write_text(comment + "\n", encoding="utf-8")
     print(f"action={action}")
