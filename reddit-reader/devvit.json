@@ -8,20 +8,43 @@
   "menu": {
     "items": [
       {
-        "label": "Read the FEL list",
-        "description": "Read the film list post and show how many films it holds.",
+        "label": "Update the FEL list now",
+        "description": "Read the film list post and send its film titles to the website.",
         "location": "subreddit",
         "forUserType": "moderator",
-        "endpoint": "/internal/menu/read-list"
+        "endpoint": "/internal/menu/update"
       }
     ]
+  },
+  "scheduler": {
+    "tasks": {
+      "update": {
+        "endpoint": "/internal/scheduler/update",
+        "cron": "17 4 * * *"
+      }
+    }
+  },
+  "settings": {
+    "global": {
+      "githubToken": {
+        "type": "string",
+        "label": "GitHub token that may only start the website build",
+        "isSecret": true
+      }
+    }
   },
   "scripts": {
     "build": "vite build",
     "dev": "vite build --watch"
   },
   "permissions": {
-    "reddit": true
+    "reddit": true,
+    "http": {
+      "enable": true,
+      "domains": [
+        "api.github.com"
+      ]
+    }
   },
   "dev": {
     "subreddit": "fel_list_reader_dev"

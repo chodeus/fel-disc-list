@@ -181,6 +181,56 @@ def test_shorter_or_empty_reddit_post_stops_the_run(source, build, capsys):
     assert "no films" in capsys.readouterr().err
 
 
+def _event(tmp_path, **inputs):
+    file = tmp_path / "event.json"
+    file.write_text(json.dumps({"inputs": inputs or None}))
+    return "--event", str(file)
+
+
+def test_films_sent_by_the_reddit_app_replace_the_pasted_post(tmp_path, source, build, capsys):
+    source.title("movie/Full (2001)", 1, video(FEL))
+    sent = _event(tmp_path, films="Full [2001]\nSent [2002]", unread="2", deleted="false")
+
+    code, entries = build(*sent, reddit=["Pasted [2003]"])
+
+    assert (code, set(entries)) == (0, {"Full", "Sent"})
+    assert [e["source"] for e in entries["Full"]["editions"]] == ["TheDiscDb", "Reddit list"]
+    assert "the app could not read 2 lines" in capsys.readouterr().err
+
+
+def test_deleted_post_takes_its_films_off_the_page(tmp_path, source, build, capsys):
+    source.title("movie/Full (2001)", 1, video(FEL))
+    build(reddit=["Full [2001]", "Only Reddit [2002]"])
+
+    code, entries = build(*_event(tmp_path, films="", unread="0", deleted="true"))
+
+    assert (code, set(entries)) == (0, {"Full"})
+    assert [e["source"] for e in entries["Full"]["editions"]] == ["TheDiscDb"]
+    assert "Only Reddit" not in (tmp_path / "out" / "index.html").read_text()
+    assert "the Reddit post was deleted" in capsys.readouterr().err
+
+
+def test_deleted_post_does_not_hide_a_drop_in_the_scans(tmp_path, source, build, capsys):
+    source.title("movie/Full (2001)", 1, video(FEL))
+    build()
+    source.title("movie/Full (2001)", 1, video(MEL))
+
+    code, entries = build(*_event(tmp_path, films="", unread="0", deleted="true"))
+
+    assert (code, set(entries)) == (1, {"Full"})
+    assert "titles with a FEL scan fell from 1 to 0" in capsys.readouterr().err
+
+
+def test_build_started_without_films_keeps_the_last_good_files(tmp_path, source, build, capsys):
+    source.title("movie/Full (2001)", 1, video(FEL))
+    build(reddit=["Only Reddit [2002]"])
+
+    code, entries = build(*_event(tmp_path))
+
+    assert (code, set(entries)) == (1, {"Full", "Only Reddit"})
+    assert "the Reddit app sent no films" in capsys.readouterr().err
+
+
 def test_old_list_can_be_left_out(source, build):
     source.title("movie/Full (2001)", 1, video(FEL))
 

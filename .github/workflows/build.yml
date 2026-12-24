@@ -1,0 +1,68 @@
+name: Build the list
+
+# Started once a day by the Reddit app in reddit-reader/.
+on:
+  workflow_dispatch:
+    inputs:
+      films:
+        description: Film titles from the Reddit post, one on each line
+        type: string
+      unread:
+        description: Number of lines in the post that the app could not read
+        type: string
+        default: "0"
+      deleted:
+        description: '"true" when the Reddit post was deleted'
+        type: string
+        default: "false"
+
+permissions: {}
+
+concurrency:
+  group: build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      # Saved only when the whole job succeeds, so a bad run never becomes "last time".
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .cache
+            out
+          key: list-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: list-
+      - name: Build the page
+        env:
+          TMDB_TOKEN: ${{ secrets.TMDB_TOKEN }}
+        run: |
+          printf '%s' "$TMDB_TOKEN" > "$RUNNER_TEMP/tmdb-token.txt"
+          uv run --no-dev python -m fel_list --without-old \
+            --event "$GITHUB_EVENT_PATH" --tmdb-token "$RUNNER_TEMP/tmdb-token.txt"
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: out
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

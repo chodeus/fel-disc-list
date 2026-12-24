@@ -1,0 +1,27 @@
+name: Check that the list is fresh
+
+# The Reddit app starts the build. When it stops, nothing else would fail.
+on:
+  schedule:
+    - cron: "41 6 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+    steps:
+      - name: Fail when the last good build is more than three days old
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          last=$(gh run list --workflow build.yml --status success --limit 1 --json createdAt --jq '.[0].createdAt // empty')
+          if [ -z "$last" ] || [ "$(date -d "$last" +%s)" -lt "$(date -d '3 days ago' +%s)" ]; then
+            echo "::error::The last good build was: ${last:-never}. Check the Reddit app's log and its GitHub token."
+            exit 1
+          fi
+          echo "The last good build was $last."

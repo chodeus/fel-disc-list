@@ -28,9 +28,11 @@ def _source_counts(entries: list[dict]) -> dict[str, int]:
     return {"with a FEL scan": len(_scanned(entries)), "on the Reddit list": len(on_reddit)}
 
 
-def check_drop(entries: list[dict], previous: list[dict]) -> None:
-    before = _source_counts(previous)
-    for label, now in _source_counts(entries).items():
+def check_drop(entries: list[dict], previous: list[dict], post_deleted: bool) -> None:
+    before, after = _source_counts(previous), _source_counts(entries)
+    if post_deleted:
+        del after["on the Reddit list"]
+    for label, now in after.items():
         if not now or now < before[label] * (1 - MAX_DROP):
             raise DropError(f"titles {label} fell from {before[label]} to {now}")
 
@@ -58,23 +60,31 @@ def _report(entries: list[dict], previous: list[dict], problems: list[str]) -> N
 
 def _add_tmdb(films: list[dict], known_ids: set[str], args: argparse.Namespace) -> tuple:
     token, cache = args.tmdb_token, args.tmdb_cache
+    saved = json.loads(cache.read_text(encoding="utf-8")) if cache.exists() else {}
+    # Reddit's rules: nothing of a line may stay once it is gone from the post.
+    lines = {film["line"] for film in films}
+    saved = {line: entry for line, entry in saved.items() if line in lines}
     films = [film for film in films if film["tmdb_id"] not in known_ids]
     titles, saved, problems = tmdb.look_up(
         films,
         token.read_text(encoding="utf-8").strip() if token.exists() else "",
-        json.loads(cache.read_text(encoding="utf-8")) if cache.exists() else {},
+        saved,
     )
     cache.parent.mkdir(parents=True, exist_ok=True)
     _write(cache, json.dumps(saved, ensure_ascii=False, indent=1) + "\n")
     return titles, problems
 
 
-def _build(args: argparse.Namespace) -> tuple[list[dict], list[str]]:
+def _read_films(args: argparse.Namespace) -> tuple[list[dict], list[str]]:
+    if args.event:
+        return reddit.parse_event(json.loads(args.event.read_text(encoding="utf-8")))
+    return reddit.parse(args.reddit.read_text(encoding="utf-8"))
+
+
+def _build(args: argparse.Namespace, films: list[dict]) -> tuple[list[dict], list[str]]:
     old_rows = [] if args.without_old else json.loads(args.old.read_text(encoding="utf-8"))
-    films, problems = reddit.parse(args.reddit.read_text(encoding="utf-8"))
     known = json.loads(KNOWN_IDS.read_text(encoding="utf-8"))
-    titles, scan_problems = discdb.parse(discdb.download(args.cache, args.source))
-    problems += scan_problems
+    titles, problems = discdb.parse(discdb.download(args.cache, args.source))
     candidates = merge.candidates(titles, old_rows)
     problems += reddit.add_tmdb_ids(films, candidates, known)
     found, lookup_problems = _add_tmdb(films, {film["tmdb_id"] for film in candidates}, args)
@@ -86,6 +96,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--old", type=Path, default=Path("local/old-list.json"))
     parser.add_argument("--without-old", action="store_true", help="leave the old list out")
     parser.add_argument("--reddit", type=Path, default=Path("local/reddit-post.txt"))
+    parser.add_argument("--event", type=Path, help="GitHub event file with the Reddit app's films")
     parser.add_argument("--out", type=Path, default=Path("out"))
     parser.add_argument("--cache", type=Path, default=Path(".cache/discdb"))
     parser.add_argument("--source", default=discdb.REPO_URL, help="git address of the disc data")
@@ -97,16 +108,17 @@ def main(argv: list[str] | None = None) -> int:
     list_file = args.out / "list.json"
     try:
         previous = json.loads(list_file.read_text(encoding="utf-8")) if list_file.exists() else []
-        entries, problems = _build(args)
+        films, post_problems = _read_films(args)
+        entries, problems = _build(args, films)
         if not args.accept_drop:
-            check_drop(entries, previous)
+            check_drop(entries, previous, post_deleted=not films)
         args.out.mkdir(parents=True, exist_ok=True)
         _write(args.out / "index.html", page.render(entries, date.today()))
         _write(list_file, json.dumps(entries, ensure_ascii=False, indent=1) + "\n")
     except (OSError, ValueError, discdb.SourceError, reddit.PostError, DropError) as error:
         print(f"Stopped, the last good files are unchanged: {error}", file=sys.stderr)
         return 1
-    _report(entries, previous, problems)
+    _report(entries, previous, post_problems + problems)
     return 0
 
 

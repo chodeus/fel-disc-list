@@ -123,6 +123,16 @@ def test_answers_are_kept_until_they_are_too_old(tmp_path, tmdb, build):
     assert tmdb.calls
 
 
+def test_answers_go_when_their_line_leaves_the_post(tmp_path, tmdb, build):
+    tmdb.movies = [movie(20, "Corn", "2020-10-23"), movie(40, "Flight", "2012-10-02")]
+    build(reddit=["Corn [2020]", "Flight [2012]"])
+
+    build(reddit=["Flight [2012]"])
+
+    assert "Corn" not in (tmp_path / "tmdb.json").read_text()
+    assert "Flight [2012]" in (tmp_path / "tmdb.json").read_text()
+
+
 def test_refused_token_keeps_saved_films_and_is_not_printed(tmp_path, tmdb, build, capsys):
     tmdb.movies = [movie(20, "Corn", "2020-10-23"), movie(40, "Flight", "2012-10-02")]
     build(reddit=["Corn [2020]"])

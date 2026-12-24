@@ -17,15 +17,29 @@ class PostError(RuntimeError):
 
 def parse(post: str) -> tuple[list[dict], list[str]]:
     """Return the films in the post, and every line that could not be read."""
-    lines = [line.strip() for line in post.partition(START)[2].splitlines()]
+    return _read(post.partition(START)[2], f"the Reddit post has no films after {START!r}")
+
+
+def parse_event(event: dict) -> tuple[list[dict], list[str]]:
+    """Return the films that the Reddit app sent, or none when the post was deleted."""
+    inputs = event.get("inputs") or {}
+    if inputs.get("deleted") == "true":
+        return [], ["the Reddit post was deleted, so its films were removed"]
+    films, problems = _read(inputs.get("films") or "", "the Reddit app sent no films")
+    if inputs.get("unread", "0") != "0":
+        problems.append(f"Reddit post: the app could not read {inputs['unread']} lines")
+    return films, problems
+
+
+def _read(text: str, empty: str) -> tuple[list[dict], list[str]]:
     films, problems = [], []
-    for line in filter(None, lines):
+    for line in filter(None, map(str.strip, text.splitlines())):
         if match := FILM.fullmatch(line):
             films.append({"line": line, "names": match[1].split(" AKA "), "year": int(match[2])})
         else:
             problems.append(f"Reddit post: cannot read the line {line!r}")
     if not films:
-        raise PostError(f"the Reddit post has no films after {START!r}")
+        raise PostError(empty)
     return films, problems
 
 

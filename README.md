@@ -34,9 +34,19 @@ be FEL.
 If the number of titles from the scans or from Reddit falls by more than 5%, the run stops and keeps
 the last good files. Use `--accept-drop` when the fall is real.
 
-`reddit-reader/` is a small Reddit app that will replace the pasted post. For now it only adds a
-moderator menu button, "Read the FEL list", that shows how many films it could read. On 2026-12-24
-it read the post from a private test subreddit. It sends nothing out. Test it with `npm test` in that folder.
+## Daily run
+
+[`reddit-reader/`](reddit-reader/README.md) is a Reddit app. Once a day it reads the post and starts
+`.github/workflows/build.yml` with the film titles. That workflow builds the page with `--without-old`
+and publishes it with GitHub Pages. It needs the repository secret `TMDB_TOKEN`.
+
+- A run that fails, or finds more than 5% fewer titles, leaves the last page online. When the fall is
+  real, delete the repository's Actions caches and run again.
+- When the post is deleted, the next build removes its films.
+- `late.yml` fails once a week when the last good build is more than three days old.
+
+`npm run dev` in `reddit-reader/` uploads the app, and sends any new domain in `devvit.json` to Reddit for
+review.
 
 The old list and `local/posters/` come from a project with no licence, so git ignores `local/`: do not
 publish them, or an `out/` built from them, without the owner's permission.
