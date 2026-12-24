@@ -41,11 +41,37 @@ def _reddit_edition(film: dict) -> dict:
     }
 
 
-def _status(scans: list[dict], films: list[dict]) -> str:
-    layers = {edition["layer"] for edition in scans}
-    if "FEL" in layers:
+def _films_by_id(titles: list[dict]) -> dict[str, dict]:
+    return {title["tmdb_id"]: title for title in titles if title["type"] == "movie"}
+
+
+def without_title(reports: list[dict], titles: list[dict]) -> list[dict]:
+    """Return the reported films that no title describes, ready to look up on TMDB."""
+    ids = {report["tmdb_id"] for report in reports} - set(_films_by_id(titles))
+    return [{"line": f"TMDB film {tmdb_id}", "tmdb_id": tmdb_id} for tmdb_id in sorted(ids)]
+
+
+def add_reports(titles: list[dict], reports: list[dict]) -> list[str]:
+    """Add each report to its film as an edition; return the reports with no film."""
+    by_id, problems = _films_by_id(titles), []
+    for report in reports:
+        if film := by_id.get(report["tmdb_id"]):
+            edition = {"name": report["disc"], "date": "", "layer": report["layer"], "audio": []}
+            edition |= {"source": report["name"], "url": report["url"], "reported": True}
+            film["editions"] = [*film["editions"], edition]
+        else:
+            film_id = report["tmdb_id"]
+            problems.append(f"{report['name']} is left out: no details of TMDB film {film_id}")
+    return problems
+
+
+def _status(editions: list[dict], films: list[dict]) -> str:
+    layers = {(edition["layer"], edition.get("reported", False)) for edition in editions}
+    if ("FEL", False) in layers:
         return "scanned"
-    if "MEL" in layers:
+    if ("FEL", True) in layers:
+        return "reported"
+    if layers:
         return "check"
     return "reddit" if films else "old"
 
@@ -106,7 +132,7 @@ def _entry(key: tuple[str, str], scan: dict, films: list[dict], rows: list[dict]
 
 
 def combine(titles: list[dict], films: list[dict], old_rows: list[dict]) -> list[dict]:
-    """Keep titles with a FEL scan and every title that Reddit or the old list names."""
+    """Keep titles with a FEL scan or report, and all that Reddit or the old list names."""
     scans, reddit, old = _merge_same_title(titles), defaultdict(list), defaultdict(list)
     for film in films:
         reddit["movie", film["tmdb_id"] or film["line"]].append(film)

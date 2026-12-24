@@ -1,0 +1,26 @@
+query Approved($owner: String!, $repo: String!, $endCursor: String) {
+  repository(owner: $owner, name: $repo) {
+    issues(first: 50, after: $endCursor, labels: ["approved"]) {
+      pageInfo { hasNextPage endCursor }
+      nodes { ...Report }
+    }
+  }
+}
+
+query One($owner: String!, $repo: String!, $number: Int!) {
+  repository(owner: $owner, name: $repo) {
+    issue(number: $number) { ...Report }
+  }
+}
+
+fragment Report on Issue {
+  number
+  url
+  state
+  body
+  lastEditedAt
+  labels(first: 50) { nodes { name } }
+  timelineItems(last: 100, itemTypes: [LABELED_EVENT]) {
+    nodes { ... on LabeledEvent { createdAt label { name } } }
+  }
+}

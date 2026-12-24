@@ -8,7 +8,7 @@ from collections import Counter
 from datetime import date
 from pathlib import Path
 
-from . import discdb, merge, page, radarr, reddit, tmdb
+from . import discdb, merge, page, radarr, reddit, reports, tmdb
 
 MAX_DROP = 0.05
 KNOWN_IDS = Path(__file__).with_name("reddit_ids.json")
@@ -46,8 +46,9 @@ def _write(path: Path, text: str) -> None:
 def _report(entries: list[dict], previous: list[dict], problems: list[str]) -> None:
     counts = Counter(entry["status"] for entry in entries)
     print(
-        f"{len(entries)} titles: {counts['scanned']} with a FEL scan, {counts['reddit']} on the "
-        f"Reddit list, {counts['old']} on the old list only, {counts['check']} to check"
+        f"{len(entries)} titles: {counts['scanned']} with a FEL scan, {counts['reported']} with "
+        f"a FEL report, {counts['reddit']} on the Reddit list, {counts['old']} on the old list "
+        f"only, {counts['check']} to check"
     )
     print(f"{sum(not entry['tmdb_id'] for entry in entries)} titles have no TMDB match yet")
     if previous:
@@ -58,13 +59,12 @@ def _report(entries: list[dict], previous: list[dict], problems: list[str]) -> N
         print(f"warning: {problem}", file=sys.stderr)
 
 
-def _add_tmdb(films: list[dict], known_ids: set[str], args: argparse.Namespace) -> tuple:
+def _add_tmdb(films: list[dict], args: argparse.Namespace) -> tuple:
     token, cache = args.tmdb_token, args.tmdb_cache
     saved = json.loads(cache.read_text(encoding="utf-8")) if cache.exists() else {}
     # Reddit's rules: nothing of a line may stay once it is gone from the post.
     lines = {film["line"] for film in films}
     saved = {line: entry for line, entry in saved.items() if line in lines}
-    films = [film for film in films if film["tmdb_id"] not in known_ids]
     titles, saved, problems = tmdb.look_up(
         films,
         token.read_text(encoding="utf-8").strip() if token.exists() else "",
@@ -81,14 +81,26 @@ def _read_films(args: argparse.Namespace) -> tuple[list[dict], list[str]]:
     return reddit.parse(args.reddit.read_text(encoding="utf-8"))
 
 
+def _read_reports(args: argparse.Namespace) -> tuple[list[dict], list[str]]:
+    if not args.reports:
+        return [], []
+    return reports.approved(json.loads(args.reports.read_text(encoding="utf-8")))
+
+
 def _build(args: argparse.Namespace, films: list[dict]) -> tuple[list[dict], list[str]]:
     old_rows = [] if args.without_old else json.loads(args.old.read_text(encoding="utf-8"))
     known = json.loads(KNOWN_IDS.read_text(encoding="utf-8"))
     titles, problems = discdb.parse(discdb.download(args.cache, args.source))
     candidates = merge.candidates(titles, old_rows)
     problems += reddit.add_tmdb_ids(films, candidates, known)
-    found, lookup_problems = _add_tmdb(films, {film["tmdb_id"] for film in candidates}, args)
-    return merge.combine(titles + found, films, old_rows), problems + lookup_problems
+    sent, report_problems = _read_reports(args)
+    known_ids = {film["tmdb_id"] for film in candidates}
+    unknown = [film for film in films if film["tmdb_id"] not in known_ids]
+    found, lookup_problems = _add_tmdb(merge.without_title(sent, titles) + unknown, args)
+    titles += found
+    report_problems += merge.add_reports(titles, sent)
+    entries = merge.combine(titles, films, old_rows)
+    return entries, problems + lookup_problems + report_problems
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -97,6 +109,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--without-old", action="store_true", help="leave the old list out")
     parser.add_argument("--reddit", type=Path, default=Path("local/reddit-post.txt"))
     parser.add_argument("--event", type=Path, help="GitHub event file with the Reddit app's films")
+    parser.add_argument("--reports", type=Path, help="GitHub's answer with the approved reports")
     parser.add_argument("--out", type=Path, default=Path("out"))
     parser.add_argument("--cache", type=Path, default=Path(".cache/discdb"))
     parser.add_argument("--source", default=discdb.REPO_URL, help="git address of the disc data")
