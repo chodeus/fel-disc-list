@@ -123,9 +123,10 @@ def test_post_that_cannot_be_written_stops_the_run_before_the_list_changes(
     source.title("movie/Second (2001)", 2, video(FEL))
 
     code, entries = build("--news", str(tmp_path / "missing" / "news.txt"))
+    errors = capsys.readouterr().err
 
     assert (code, set(entries)) == (1, {"First"})
-    assert "Stopped, the last good files are unchanged" in capsys.readouterr().err
+    assert "Stopped, the last good files are unchanged" in errors
 
 
 def test_unreadable_file_is_named_and_the_rest_still_builds(source, build, capsys):
