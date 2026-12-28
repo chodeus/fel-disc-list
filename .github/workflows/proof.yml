@@ -1,0 +1,58 @@
+name: Proof of the Discord message
+
+# Temporary: sends one test message through the same lines as build.yml. Removed before the merge.
+on:
+  pull_request:
+
+permissions: {}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      news: ${{ steps.page.outputs.news }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the page
+        id: page
+        run: |
+          python3 - > "$RUNNER_TEMP/news.txt" <<'PY'
+          from fel_list import news
+
+          earlier = [{"type": "movie", "tmdb_id": "1", "title": "Earlier", "year": "2001"}]
+          test = [
+              {"type": "movie", "tmdb_id": "", "title": "Test of this message: A\\B*C_D", "year": "2001"},
+              {"type": "tv", "tmdb_id": "1", "title": "Tést 映画 [not a real title]", "year": "2002"},
+          ]
+          print(news.post(earlier + test, earlier), end="")
+          PY
+          # One line of JSON, so that no title can start an output of its own.
+          if [ -s "$RUNNER_TEMP/news.txt" ]; then
+            news=$(jq -Rs . "$RUNNER_TEMP/news.txt")
+            printf 'news=%s\n' "$news" >> "$GITHUB_OUTPUT"
+          fi
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo "This job stands in for the page's publish job."
+
+  # When this job fails, run it again to send the post: the page does not depend on it.
+  notify:
+    needs: [build, publish]
+    if: ${{ !cancelled() && needs.build.outputs.news != '' }}
+    permissions: {}
+    uses: chodeus/chodeus-ops/.github/workflows/notify-discord.yml@5e7d89cfe0b3c424da3b2e0bc0fd3bb74e7a067d # main
+    with:
+      event_type: workflow
+      status: info
+      title: New on the FEL disc list
+      description: ${{ fromJSON(needs.build.outputs.news) }}
+      url: https://chodeus.github.io/fel-disc-list/
+    secrets:
+      DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
