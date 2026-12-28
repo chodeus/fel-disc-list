@@ -83,7 +83,8 @@ jobs:
       - id: pages
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
-  # Does not wait for the page: a failed publish must not lose the post. If it fails, "Re-run failed jobs" sends it.
+  # Does not wait for the page: a failed publish must not lose the post.
+  # If notify fails, "Re-run failed jobs" sends the post.
   notify:
     needs: build
     if: ${{ needs.build.outputs.news != '' }}
