@@ -88,7 +88,7 @@ jobs:
     needs: build
     if: ${{ needs.build.outputs.news != '' }}
     permissions: {}
-    uses: chodeus/chodeus-ops/.github/workflows/notify-discord.yml@5e7d89cfe0b3c424da3b2e0bc0fd3bb74e7a067d # main
+    uses: chodeus/chodeus-ops/.github/workflows/notify-discord.yml@cda93fcf8fbeb3ec3e4afce368ee31c6e857cd2f # main
     with:
       event_type: workflow
       status: info
