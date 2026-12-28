@@ -43,11 +43,11 @@ def issue(number, text, approved="2026-12-24T10:00:00Z", edited=None, state="OPE
 
 @pytest.fixture
 def with_reports(tmp_path, build):
-    def run(*issues, **sources):
+    def run(*issues, extra=(), **sources):
         pages = [{"data": {"repository": {"issues": {"nodes": [one]}}}} for one in issues]
         file = tmp_path / "reports.json"
         file.write_text(json.dumps(pages))
-        return build("--reports", str(file), **sources)
+        return build("--reports", str(file), *extra, **sources)
 
     return run
 
@@ -76,6 +76,25 @@ def test_fel_report_puts_a_film_with_only_a_mel_scan_on_the_list(tmp_path, sourc
         ("Reddit list", "Killing [2001]", ""),
     ]
     assert radarr(tmp_path) == [1, 247]
+
+
+def test_discord_post_names_a_film_at_its_fel_report_and_not_again_at_its_scan(
+    tmp_path, source, with_reports
+):
+    news = tmp_path / "news.txt"
+    source.title("movie/Full (2001)", 1, video(FEL))
+    source.title("movie/Killing (2001)", 247, video(MEL))
+    with_reports(extra=["--news", str(news)])
+    before_the_report = news.read_text()
+
+    with_reports(issue(12, body()), extra=["--news", str(news)])
+    at_the_report = news.read_text()
+    source.title("movie/Killing (2001)", 247, video(FEL))
+    _, entries = with_reports(issue(12, body()), extra=["--news", str(news)])
+
+    assert (before_the_report, entries["Killing"]["status"]) == ("", "scanned")
+    assert at_the_report == "A disc scan or report now shows FEL for 1 title:\n- Killing (2001)"
+    assert news.read_text() == ""
 
 
 def test_scan_counts_more_than_a_report(source, with_reports):
