@@ -8,7 +8,7 @@ from collections import Counter
 from datetime import date
 from pathlib import Path
 
-from . import discdb, merge, page, radarr, reddit, reports, tmdb
+from . import discdb, merge, news, page, radarr, reddit, reports, tmdb
 
 MAX_DROP = 0.05
 KNOWN_IDS = Path(__file__).with_name("reddit_ids.json")
@@ -116,6 +116,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--tmdb-token", type=Path, default=Path("local/tmdb-token.txt"))
     parser.add_argument("--tmdb-cache", type=Path, default=Path(".cache/tmdb.json"))
     parser.add_argument("--accept-drop", action="store_true", help="save even if titles vanished")
+    parser.add_argument("--news", type=Path, help="file for the Discord post about new titles")
     args = parser.parse_args(argv)
 
     list_file = args.out / "list.json"
@@ -125,6 +126,9 @@ def main(argv: list[str] | None = None) -> int:
         entries, problems = _build(args, films)
         if not args.accept_drop:
             check_drop(entries, previous, post_deleted=not films)
+        # Before the list: a failure here must leave the last good files unchanged.
+        if args.news:
+            _write(args.news, news.post(entries, previous))
         args.out.mkdir(parents=True, exist_ok=True)
         _write(args.out / "index.html", page.render(entries, date.today()))
         _write(args.out / "radarr.json", json.dumps(radarr.films(entries)) + "\n")

@@ -49,10 +49,15 @@ uv run python -m fel_list --reports local/reports.json
 `.github/workflows/build.yml` with the film titles. That workflow builds the page with `--without-old`
 and publishes it with GitHub Pages. It needs the repository secret `TMDB_TOKEN`.
 
-- A run that fails, or finds more than 5% fewer titles, leaves the last page online. When the fall is
+- A build that fails, or finds more than 5% fewer titles, leaves the last page online. When the fall is
   real, delete the repository's Actions caches and run again.
 - When the post is deleted, the next build removes its films.
-- `late.yml` fails once a week when the last good build is more than three days old.
+- Titles that the last good build did not have go into one Discord message, which names up to 20 of
+  them. It needs the repository secret `DISCORD_WEBHOOK_URL`; without it nothing is sent. The first
+  build after the caches were deleted sends nothing: it has no earlier list to compare with.
+- When the Discord message fails the run is red, but the page does not depend on it: run the failed
+  job again to send it.
+- `late.yml` fails once a week when no run of `build.yml` has passed for more than three days.
 
 `npm run dev` in `reddit-reader/` uploads the app, and sends any new domain in `devvit.json` to Reddit for
 review.

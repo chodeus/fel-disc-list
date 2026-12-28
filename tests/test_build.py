@@ -66,6 +66,68 @@ def test_new_disc_is_reported_on_the_next_run(source, build, capsys):
     assert "New FEL scans since the last run: Second\n" in capsys.readouterr().out
 
 
+def test_discord_post_names_the_titles_new_since_the_last_build(tmp_path, source, build):
+    news = tmp_path / "news.txt"
+    source.title("movie/First (2001)", 1, video(FEL))
+    build("--news", str(news))
+    with_no_earlier_list = news.read_text()
+    source.title("series/First (2001)", 1, video(FEL, "Episode"))
+    odd = r"A\B*C_D~E`F|G[H]I<J>K"
+
+    code, _ = build("--news", str(news), reddit=("Filler [1950]", f"{odd} [2020]"))
+
+    assert (code, with_no_earlier_list) == (0, "")
+    assert news.read_text() == (
+        "2 new titles:\n" r"- A\\B\*C\_D\~E\`F\|G\[H\]I\<J\>K (2020)" "\n- First (2001)"
+    )
+
+
+def test_discord_post_names_one_new_title_and_is_empty_on_the_next_build(tmp_path, source, build):
+    news = tmp_path / "news.txt"
+    source.title("movie/First (2001)", 1, video(FEL))
+    build()
+    source.title("movie/Second (2001)", 2, video(FEL))
+
+    build("--news", str(news))
+    one_new = news.read_text()
+    build("--news", str(news))
+
+    assert one_new == "1 new title:\n- Second (2001)"
+    assert news.read_text() == ""
+
+
+def test_discord_post_names_twenty_new_titles_and_counts_the_rest(tmp_path, source, build):
+    news = tmp_path / "news.txt"
+    source.title("movie/First (2001)", 1, video(FEL))
+    build()
+    for number in range(10, 32):
+        source.title(f"movie/Later {number} (2001)", number, video(FEL))
+
+    build("--news", str(news))
+
+    lines = news.read_text().split("\n")
+    assert len(lines) == 22
+    assert (lines[0], lines[1], lines[20]) == (
+        "22 new titles:",
+        "- Later 10 (2001)",
+        "- Later 29 (2001)",
+    )
+    assert lines[21] == "and 2 more"
+
+
+def test_post_that_cannot_be_written_stops_the_run_before_the_list_changes(
+    tmp_path, source, build, capsys
+):
+    source.title("movie/First (2001)", 1, video(FEL))
+    build()
+    source.title("movie/Second (2001)", 2, video(FEL))
+
+    code, entries = build("--news", str(tmp_path / "missing" / "news.txt"))
+
+    assert (code, set(entries)) == (1, {"First"})
+    assert "Stopped, the last good files are unchanged" in capsys.readouterr().err
+
+
 def test_unreadable_file_is_named_and_the_rest_still_builds(source, build, capsys):
     source.title("movie/Good (2001)", 1, video(FEL))
     source.write("movie/Bad (2001)/2024-4k/disc01.json", "{")
