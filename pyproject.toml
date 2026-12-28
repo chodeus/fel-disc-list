@@ -2,7 +2,7 @@
 name = "fel-disc-list"
 version = "0.1.0"
 description = "4K Blu-rays with a Dolby Vision Profile 7 full enhancement layer (FEL)"
-requires-python = ">=3.15.3"
+requires-python = ">=3.12"
 
 [dependency-groups]
 dev = ["pytest>=9.2.0", "ruff>=0.17.8"]
