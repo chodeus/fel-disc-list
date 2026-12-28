@@ -58,10 +58,11 @@ and publishes it with GitHub Pages. It needs the repository secret `TMDB_TOKEN`.
   post, and a message stays. The message needs the repository secret `DISCORD_WEBHOOK_URL`; without it
   nothing is sent. The first build after the caches were deleted sends nothing: it has no earlier list
   to compare with.
-- The message is sent after the page is published. When a job fails, choose "Re-run failed jobs": the
-  message then goes out once. When the job `build` passed, do not choose "Re-run all jobs" and do not
-  wait for the next daily build: that job has saved the new list, so a later build has nothing to send
-  for those titles.
+- The message does not wait for the page, so it can come a minute before the page shows the titles,
+  and it is sent when the publish fails too. When the job `notify` fails, choose "Re-run failed jobs":
+  the message then goes out once. Do not choose "Re-run all jobs" and do not wait for the next daily
+  build: the job `build` has saved the new list, so a later build has nothing to send for those titles.
+- A title that drops out of one build and comes back in a later one is named again.
 - `late.yml` fails once a week when no run of `build.yml` has passed for more than three days.
 
 `npm run dev` in `reddit-reader/` uploads the app, and sends any new domain in `devvit.json` to Reddit for
