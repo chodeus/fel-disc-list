@@ -52,11 +52,16 @@ and publishes it with GitHub Pages. It needs the repository secret `TMDB_TOKEN`.
 - A build that fails, or finds more than 5% fewer titles, leaves the last page online. When the fall is
   real, delete the repository's Actions caches and run again.
 - When the post is deleted, the next build removes its films.
-- Titles that the last good build did not have go into one Discord message, which names up to 20 of
-  them. It needs the repository secret `DISCORD_WEBHOOK_URL`; without it nothing is sent. The first
-  build after the caches were deleted sends nothing: it has no earlier list to compare with.
-- When the Discord message fails the run is red, but the page does not depend on it: run the failed
-  job again to send it.
+- One Discord message names the titles that have a FEL disc scan or an approved FEL report now, and
+  had neither at the last good build. It names up to 20 of them. A title that is on the page only
+  because the Reddit post names it is never in the message: it must leave when its line leaves the
+  post, and a message stays. The message needs the repository secret `DISCORD_WEBHOOK_URL`; without it
+  nothing is sent. The first build after the caches were deleted sends nothing: it has no earlier list
+  to compare with.
+- The message is sent after the page is published. When a job fails, choose "Re-run failed jobs": the
+  message then goes out once. When the job `build` passed, do not choose "Re-run all jobs" and do not
+  wait for the next daily build: that job has saved the new list, so a later build has nothing to send
+  for those titles.
 - `late.yml` fails once a week when no run of `build.yml` has passed for more than three days.
 
 `npm run dev` in `reddit-reader/` uploads the app, and sends any new domain in `devvit.json` to Reddit for

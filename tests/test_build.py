@@ -63,26 +63,45 @@ def test_new_disc_is_reported_on_the_next_run(source, build, capsys):
 
     assert code == 0
     assert set(entries) == {"First", "Second"}
-    assert "New FEL scans since the last run: Second\n" in capsys.readouterr().out
+    assert "New FEL scans and reports since the last run: Second\n" in capsys.readouterr().out
 
 
-def test_discord_post_names_the_titles_new_since_the_last_build(tmp_path, source, build):
+def test_discord_post_names_the_titles_that_gained_a_fel_scan(tmp_path, source, build):
     news = tmp_path / "news.txt"
+    post = ("Filler [1950]", "Listed [2001]")
     source.title("movie/First (2001)", 1, video(FEL))
-    build("--news", str(news))
+    source.title("movie/Listed (2001)", 2, video(MEL))
+    build("--news", str(news), reddit=post)
     with_no_earlier_list = news.read_text()
+    source.title("movie/Listed (2001)", 2, video(FEL))
     source.title("series/First (2001)", 1, video(FEL, "Episode"))
-    odd = r"A\B*C_D~E`F|G[H]I<J>K"
+    source.title("movie/Odd (2001)", 3, video(FEL))
+    odd = {"Title": r"A\B*C_D~E`F|G[H]I<J>K", "Year": 2001}
+    source.write("movie/Odd (2001)/metadata.json", odd)
 
-    code, _ = build("--news", str(news), reddit=("Filler [1950]", f"{odd} [2020]"))
+    code, _ = build("--news", str(news), reddit=post)
 
     assert (code, with_no_earlier_list) == (0, "")
     assert news.read_text() == (
-        "2 new titles:\n" r"- A\\B\*C\_D\~E\`F\|G\[H\]I\<J\>K (2020)" "\n- First (2001)"
+        "A disc scan or report now shows FEL for 3 titles:\n"
+        r"- A\\B\*C\_D\~E\`F\|G\[H\]I\<J\>K (2001)"
+        "\n- First (2001)\n- Listed (2001)"
     )
 
 
-def test_discord_post_names_one_new_title_and_is_empty_on_the_next_build(tmp_path, source, build):
+def test_discord_post_never_names_a_reddit_film_whose_checked_disc_is_mel(tmp_path, source, build):
+    news = tmp_path / "news.txt"
+    source.title("movie/First (2001)", 1, video(FEL))
+    build()
+    source.title("movie/Minimal (2001)", 2, video(MEL))
+
+    code, entries = build("--news", str(news), reddit=("Filler [1950]", "Minimal [2001]"))
+
+    assert (code, news.read_text()) == (0, "")
+    assert (entries["Minimal"]["status"], entries["Minimal"]["tmdb_id"]) == ("check", "2")
+
+
+def test_discord_post_names_one_title_and_is_empty_on_the_next_build(tmp_path, source, build):
     news = tmp_path / "news.txt"
     source.title("movie/First (2001)", 1, video(FEL))
     build()
@@ -92,11 +111,11 @@ def test_discord_post_names_one_new_title_and_is_empty_on_the_next_build(tmp_pat
     one_new = news.read_text()
     build("--news", str(news))
 
-    assert one_new == "1 new title:\n- Second (2001)"
+    assert one_new == "A disc scan or report now shows FEL for 1 title:\n- Second (2001)"
     assert news.read_text() == ""
 
 
-def test_discord_post_names_twenty_new_titles_and_counts_the_rest(tmp_path, source, build):
+def test_discord_post_names_twenty_titles_and_counts_the_rest(tmp_path, source, build):
     news = tmp_path / "news.txt"
     source.title("movie/First (2001)", 1, video(FEL))
     build()
@@ -108,7 +127,7 @@ def test_discord_post_names_twenty_new_titles_and_counts_the_rest(tmp_path, sour
     lines = news.read_text().split("\n")
     assert len(lines) == 22
     assert (lines[0], lines[1], lines[20]) == (
-        "22 new titles:",
+        "A disc scan or report now shows FEL for 22 titles:",
         "- Later 10 (2001)",
         "- Later 29 (2001)",
     )

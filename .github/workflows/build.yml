@@ -83,10 +83,10 @@ jobs:
       - id: pages
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
-  # When this job fails, run it again to send the post: the page does not depend on it.
+  # After the page is published. When a job fails, "Re-run failed jobs" sends the post once.
   notify:
     needs: [build, publish]
-    if: ${{ !cancelled() && needs.build.outputs.news != '' }}
+    if: ${{ needs.build.outputs.news != '' }}
     permissions: {}
     uses: chodeus/chodeus-ops/.github/workflows/notify-discord.yml@5e7d89cfe0b3c424da3b2e0bc0fd3bb74e7a067d # main
     with:

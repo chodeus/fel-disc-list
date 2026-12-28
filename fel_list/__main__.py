@@ -12,20 +12,31 @@ from . import discdb, merge, news, page, radarr, reddit, reports, tmdb
 
 MAX_DROP = 0.05
 KNOWN_IDS = Path(__file__).with_name("reddit_ids.json")
+# The Discord post names only these: a title that Reddit alone names must go when its line goes.
+WITH_FEL = ("scanned", "reported")
 
 
 class DropError(RuntimeError):
     """Far fewer titles from one source than last time."""
 
 
-def _scanned(entries: list[dict]) -> dict[tuple[str, str], str]:
-    rows = (entry for entry in entries if entry["status"] == "scanned")
-    return {(entry["type"], entry["tmdb_id"]): entry["title"] for entry in rows}
+def _titles(entries: list[dict], *statuses: str) -> dict[tuple[str, str], dict]:
+    rows = (entry for entry in entries if entry["status"] in statuses)
+    return {(entry["type"], entry["tmdb_id"]): entry for entry in rows}
+
+
+def _gained_fel(entries: list[dict], previous: list[dict]) -> list[dict]:
+    """Return the titles that gained a FEL scan or report; none when there is no last list."""
+    if not previous:
+        return []
+    before = _titles(previous, *WITH_FEL)
+    return [entry for key, entry in _titles(entries, *WITH_FEL).items() if key not in before]
 
 
 def _source_counts(entries: list[dict]) -> dict[str, int]:
     on_reddit = [e for e in entries if any(x["source"] == merge.REDDIT for x in e["editions"])]
-    return {"with a FEL scan": len(_scanned(entries)), "on the Reddit list": len(on_reddit)}
+    scanned = _titles(entries, "scanned")
+    return {"with a FEL scan": len(scanned), "on the Reddit list": len(on_reddit)}
 
 
 def check_drop(entries: list[dict], previous: list[dict], post_deleted: bool) -> None:
@@ -52,9 +63,8 @@ def _report(entries: list[dict], previous: list[dict], problems: list[str]) -> N
     )
     print(f"{sum(not entry['tmdb_id'] for entry in entries)} titles have no TMDB match yet")
     if previous:
-        before = _scanned(previous)
-        new = [title for key, title in _scanned(entries).items() if key not in before]
-        print(f"New FEL scans since the last run: {', '.join(new) or 'none'}")
+        new = [entry["title"] for entry in _gained_fel(entries, previous)]
+        print(f"New FEL scans and reports since the last run: {', '.join(new) or 'none'}")
     for problem in problems:
         print(f"warning: {problem}", file=sys.stderr)
 
@@ -116,7 +126,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--tmdb-token", type=Path, default=Path("local/tmdb-token.txt"))
     parser.add_argument("--tmdb-cache", type=Path, default=Path(".cache/tmdb.json"))
     parser.add_argument("--accept-drop", action="store_true", help="save even if titles vanished")
-    parser.add_argument("--news", type=Path, help="file for the Discord post about new titles")
+    parser.add_argument("--news", type=Path, help="file for the Discord post about new FEL titles")
     args = parser.parse_args(argv)
 
     list_file = args.out / "list.json"
@@ -128,7 +138,7 @@ def main(argv: list[str] | None = None) -> int:
             check_drop(entries, previous, post_deleted=not films)
         # Before the list: a failure here must leave the last good files unchanged.
         if args.news:
-            _write(args.news, news.post(entries, previous))
+            _write(args.news, news.post(_gained_fel(entries, previous)))
         args.out.mkdir(parents=True, exist_ok=True)
         _write(args.out / "index.html", page.render(entries, date.today()))
         _write(args.out / "radarr.json", json.dumps(radarr.films(entries)) + "\n")

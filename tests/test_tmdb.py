@@ -73,6 +73,17 @@ def test_film_takes_the_id_title_and_poster_of_the_right_year(tmdb, build):
     assert corn["poster"] == "https://image.tmdb.org/t/p/w342/20.jpg"
 
 
+def test_discord_post_never_names_a_film_that_only_the_reddit_post_names(tmp_path, tmdb, build):
+    news = tmp_path / "news.txt"
+    tmdb.movies = [movie(20, "Corn", "2020-10-23")]
+    build()
+
+    code, entries = build("--news", str(news), reddit=["Filler [1950]", "Corn [2020]"])
+
+    assert (code, news.read_text()) == (0, "")
+    assert (entries["Corn"]["status"], entries["Corn"]["tmdb_id"]) == ("reddit", "20")
+
+
 def test_film_is_found_by_an_alternative_title(tmdb, build):
     tmdb.movies = [movie(30, "Peninsula", "2020-07-15", others=["Train to Busan 2"])]
 
