@@ -1,4 +1,11 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>chodeus/chodeus-ops"]
+  "extends": ["github>chodeus/chodeus-ops"],
+  "packageRules": [
+    {
+      "description": "Hold Node at 24: the devvit tool builds the Reddit app for Node 22. Raise this when devvit moves to a newer Node.",
+      "matchDepNames": ["node", "@types/node"],
+      "allowedVersions": "<25"
+    }
+  ]
 }

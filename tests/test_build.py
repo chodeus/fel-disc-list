@@ -1,6 +1,6 @@
 import json
 
-from conftest import FEL, MEL, old_row, video
+from conftest import FEL, MEL, event, old_row, video
 
 
 def test_layer_comes_from_the_main_film_not_an_extra(source, build):
@@ -83,22 +83,42 @@ def test_discord_post_names_the_titles_that_gained_a_fel_scan(tmp_path, source, 
 
     assert (code, with_no_earlier_list) == (0, "")
     assert news.read_text() == (
+        "2 titles are new on the list.\n\n"
         "A disc scan or report now shows FEL for 3 titles:\n"
         r"- A\\B\*C\_D\~E\`F\|G\[H\]I\<J\>K (2001)"
         "\n- First (2001)\n- Listed (2001)"
     )
 
 
-def test_discord_post_never_names_a_reddit_film_whose_checked_disc_is_mel(tmp_path, source, build):
+def test_discord_post_counts_the_new_reddit_films_and_never_names_them(tmp_path, source, build):
     news = tmp_path / "news.txt"
     source.title("movie/First (2001)", 1, video(FEL))
     build()
     source.title("movie/Minimal (2001)", 2, video(MEL))
 
     code, entries = build("--news", str(news), reddit=("Filler [1950]", "Minimal [2001]"))
+    one_new = news.read_text()
+    source.title("movie/Plain (2001)", 3, video(""))
+    post = ("Filler [1950]", "Minimal [2001]", "Plain [2001]", "Unknown [2002]")
+    build("--news", str(news), reddit=post)
 
-    assert (code, news.read_text()) == (0, "")
+    assert (code, one_new) == (0, "1 title is new on the list.")
+    assert news.read_text() == "2 titles are new on the list."
     assert (entries["Minimal"]["status"], entries["Minimal"]["tmdb_id"]) == ("check", "2")
+
+
+def test_discord_post_has_no_count_when_a_listed_title_gains_a_scan(tmp_path, source, build):
+    news = tmp_path / "news.txt"
+    post = ("Filler [1950]", "Listed [2001]")
+    source.title("movie/First (2001)", 1, video(FEL))
+    source.title("movie/Listed (2001)", 2, video(MEL))
+    build(reddit=post)
+    source.title("movie/Listed (2001)", 2, video(FEL))
+
+    _, entries = build("--news", str(news), reddit=post)
+
+    assert news.read_text() == "A disc scan or report now shows FEL for 1 title:\n- Listed (2001)"
+    assert entries["Listed"]["added"] == ""
 
 
 def test_discord_post_names_one_title_and_is_empty_on_the_next_build(tmp_path, source, build):
@@ -111,7 +131,10 @@ def test_discord_post_names_one_title_and_is_empty_on_the_next_build(tmp_path, s
     one_new = news.read_text()
     build("--news", str(news))
 
-    assert one_new == "A disc scan or report now shows FEL for 1 title:\n- Second (2001)"
+    assert one_new == (
+        "1 title is new on the list.\n\n"
+        "A disc scan or report now shows FEL for 1 title:\n- Second (2001)"
+    )
     assert news.read_text() == ""
 
 
@@ -125,6 +148,8 @@ def test_discord_post_names_twenty_titles_and_counts_the_rest(tmp_path, source, 
     build("--news", str(news))
 
     lines = news.read_text().split("\n")
+    assert lines[:2] == ["22 titles are new on the list.", ""]
+    lines = lines[2:]
     assert len(lines) == 22
     assert (lines[0], lines[1], lines[20]) == (
         "A disc scan or report now shows FEL for 22 titles:",
@@ -292,15 +317,9 @@ def test_shorter_or_empty_reddit_post_stops_the_run(source, build, capsys):
     assert "no films" in capsys.readouterr().err
 
 
-def _event(tmp_path, **inputs):
-    file = tmp_path / "event.json"
-    file.write_text(json.dumps({"inputs": inputs or None}))
-    return "--event", str(file)
-
-
 def test_films_sent_by_the_reddit_app_replace_the_pasted_post(tmp_path, source, build, capsys):
     source.title("movie/Full (2001)", 1, video(FEL))
-    sent = _event(tmp_path, films="Full [2001]\nSent [2002]", unread="2", deleted="false")
+    sent = event(tmp_path, films="Full [2001]\nSent [2002]", unread="2", deleted="false")
 
     code, entries = build(*sent, reddit=["Pasted [2003]"])
 
@@ -313,7 +332,7 @@ def test_deleted_post_takes_its_films_off_the_page(tmp_path, source, build, caps
     source.title("movie/Full (2001)", 1, video(FEL))
     build(reddit=["Full [2001]", "Only Reddit [2002]"])
 
-    code, entries = build(*_event(tmp_path, films="", unread="0", deleted="true"))
+    code, entries = build(*event(tmp_path, films="", unread="0", deleted="true"))
 
     assert (code, set(entries)) == (0, {"Full"})
     assert [e["source"] for e in entries["Full"]["editions"]] == ["TheDiscDb"]
@@ -326,7 +345,7 @@ def test_deleted_post_does_not_hide_a_drop_in_the_scans(tmp_path, source, build,
     build()
     source.title("movie/Full (2001)", 1, video(MEL))
 
-    code, entries = build(*_event(tmp_path, films="", unread="0", deleted="true"))
+    code, entries = build(*event(tmp_path, films="", unread="0", deleted="true"))
 
     assert (code, set(entries)) == (1, {"Full"})
     assert "titles with a FEL scan fell from 1 to 0" in capsys.readouterr().err
@@ -336,7 +355,7 @@ def test_build_started_without_films_keeps_the_last_good_files(tmp_path, source,
     source.title("movie/Full (2001)", 1, video(FEL))
     build(reddit=["Only Reddit [2002]"])
 
-    code, entries = build(*_event(tmp_path))
+    code, entries = build(*event(tmp_path))
 
     assert (code, set(entries)) == (1, {"Full", "Only Reddit"})
     assert "the Reddit app sent no films" in capsys.readouterr().err

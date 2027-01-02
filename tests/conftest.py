@@ -68,6 +68,13 @@ def old_row(title, tmdb_id, **changes):
     return row | changes
 
 
+def event(tmp_path, **inputs):
+    """Return the options for a build that the Reddit app started."""
+    file = tmp_path / "event.json"
+    file.write_text(json.dumps({"inputs": inputs or None}))
+    return "--event", str(file)
+
+
 @pytest.fixture
 def source(tmp_path):
     root = tmp_path / "source"
