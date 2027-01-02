@@ -8,7 +8,7 @@ from collections import Counter
 from datetime import date
 from pathlib import Path
 
-from . import discdb, merge, news, page, radarr, reddit, reports, tmdb
+from . import added, discdb, merge, news, page, radarr, reddit, reports, tmdb
 
 MAX_DROP = 0.05
 KNOWN_IDS = Path(__file__).with_name("reddit_ids.json")
@@ -54,7 +54,9 @@ def _write(path: Path, text: str) -> None:
     os.replace(temporary, path)
 
 
-def _report(entries: list[dict], previous: list[dict], problems: list[str]) -> None:
+def _report(
+    entries: list[dict], previous: list[dict], just_added: list[dict], problems: list[str]
+) -> None:
     counts = Counter(entry["status"] for entry in entries)
     print(
         f"{len(entries)} titles: {counts['scanned']} with a FEL scan, {counts['reported']} with "
@@ -65,6 +67,7 @@ def _report(entries: list[dict], previous: list[dict], problems: list[str]) -> N
     if previous:
         new = [entry["title"] for entry in _gained_fel(entries, previous)]
         print(f"New FEL scans and reports since the last run: {', '.join(new) or 'none'}")
+        print(f"Titles new on the list since the last run: {len(just_added)}")
     for problem in problems:
         print(f"warning: {problem}", file=sys.stderr)
 
@@ -126,7 +129,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--tmdb-token", type=Path, default=Path("local/tmdb-token.txt"))
     parser.add_argument("--tmdb-cache", type=Path, default=Path(".cache/tmdb.json"))
     parser.add_argument("--accept-drop", action="store_true", help="save even if titles vanished")
-    parser.add_argument("--news", type=Path, help="file for the Discord post about new FEL titles")
+    parser.add_argument("--news", type=Path, help="file for the Discord post about new titles")
     args = parser.parse_args(argv)
 
     list_file = args.out / "list.json"
@@ -136,17 +139,19 @@ def main(argv: list[str] | None = None) -> int:
         entries, problems = _build(args, films)
         if not args.accept_drop:
             check_drop(entries, previous, post_deleted=not films)
+        today = date.today()
+        just_added = added.mark(entries, previous, today)
         # Before the list: a failure here must leave the last good files unchanged.
         if args.news:
-            _write(args.news, news.post(_gained_fel(entries, previous)))
+            _write(args.news, news.post(len(just_added), _gained_fel(entries, previous)))
         args.out.mkdir(parents=True, exist_ok=True)
-        _write(args.out / "index.html", page.render(entries, date.today()))
+        _write(args.out / "index.html", page.render(entries, today))
         _write(args.out / "radarr.json", json.dumps(radarr.films(entries)) + "\n")
         _write(list_file, json.dumps(entries, ensure_ascii=False, indent=1) + "\n")
     except (OSError, ValueError, discdb.SourceError, reddit.PostError, DropError) as error:
         print(f"Stopped, the last good files are unchanged: {error}", file=sys.stderr)
         return 1
-    _report(entries, previous, post_problems + problems)
+    _report(entries, previous, just_added, post_problems + problems)
     return 0
 
 

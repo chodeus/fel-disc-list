@@ -51,18 +51,23 @@ and publishes it with GitHub Pages. It needs the repository secret `TMDB_TOKEN`.
 
 - A build that fails, or finds more than 5% fewer titles, leaves the last page online. When the fall is
   real, delete the repository's Actions caches and run again.
-- When the post is deleted, the next build removes its films.
-- One Discord message names the titles that have a FEL disc scan or an approved FEL report now, and
-  had neither at the last good build. It names up to 20 of them. A title that is on the page only
-  because the Reddit post names it is never in the message: it must leave when its line leaves the
-  post, and a message stays. The message needs the repository secret `DISCORD_WEBHOOK_URL`; without it
-  nothing is sent. The first build after the caches were deleted sends nothing: it has no earlier list
-  to compare with.
+- When the post is deleted, the next build removes its films. When it is back, they return without a
+  "New" mark and are not counted in the Discord message.
+- A title that was not on the list at the last good build gets the mark "New" on the page for 14 days.
+  `added` in `list.json` holds its first day, and is empty after that.
+- One Discord message gives the number of these new titles. It also names the titles that have a FEL
+  disc scan or an approved FEL report now, and had neither at the last good build, up to 20 of them. A
+  title that is on the page only because the Reddit post names it is counted but never named: it must
+  leave when its line leaves the post, and a message stays. A day with none of these sends nothing. The
+  message needs the repository secret `DISCORD_WEBHOOK_URL`; without it nothing is sent.
+- The first build after the caches were deleted sends nothing and removes every "New" mark: it has no
+  earlier list to compare with.
 - The message does not wait for the page, so it can come a minute before the page shows the titles,
   and it is sent when the publish fails too. When the job `notify` fails, choose "Re-run failed jobs":
   the message then goes out once. Do not choose "Re-run all jobs" and do not wait for the next daily
   build: the job `build` has saved the new list, so a later build has nothing to send for those titles.
-- A title that drops out of one build and comes back in a later one is named again.
+- Except after a deleted post, a title that drops out of one build and comes back in a later one is new
+  again, and is named again when it has FEL.
 - `late.yml` fails once a week when no run of `build.yml` has passed for more than three days.
 
 `npm run dev` in `reddit-reader/` uploads the app, and sends any new domain in `devvit.json` to Reddit for

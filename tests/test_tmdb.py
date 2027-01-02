@@ -80,7 +80,7 @@ def test_discord_post_never_names_a_film_that_only_the_reddit_post_names(tmp_pat
 
     code, entries = build("--news", str(news), reddit=["Filler [1950]", "Corn [2020]"])
 
-    assert (code, news.read_text()) == (0, "")
+    assert (code, news.read_text()) == (0, "1 title is new on the list.")
     assert (entries["Corn"]["status"], entries["Corn"]["tmdb_id"]) == ("reddit", "20")
 
 

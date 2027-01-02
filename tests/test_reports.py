@@ -93,7 +93,10 @@ def test_discord_post_names_a_film_at_its_fel_report_and_not_again_at_its_scan(
     _, entries = with_reports(issue(12, body()), extra=["--news", str(news)])
 
     assert (before_the_report, entries["Killing"]["status"]) == ("", "scanned")
-    assert at_the_report == "A disc scan or report now shows FEL for 1 title:\n- Killing (2001)"
+    assert at_the_report == (
+        "1 title is new on the list.\n\n"
+        "A disc scan or report now shows FEL for 1 title:\n- Killing (2001)"
+    )
     assert news.read_text() == ""
 
 
