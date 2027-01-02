@@ -25,5 +25,10 @@
     "typescript": "6.0.3",
     "vite": "8.4.6"
   },
+  "overrides": {
+    "parse5": "^8.1.1",
+    "tmp": "^0.2.6",
+    "ws": "^8.23.4"
+  },
   "license": "MIT"
 }
