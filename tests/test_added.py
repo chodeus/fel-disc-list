@@ -1,26 +1,24 @@
 import json
-from datetime import date, timedelta
+from datetime import date
 
+import pytest
 from conftest import FEL, event, old_row, video
 
 FILLER = "Filler [1950]"
-TODAY = date.today().isoformat()
+TODAY = "2027-03-01"
 
 
-def _days_ago(days):
-    return (date.today() - timedelta(days)).isoformat()
+@pytest.fixture(autouse=True)
+def clock(monkeypatch):
+    class Clock(date):
+        day = date(2027, 3, 1)
 
+        @classmethod
+        def today(cls):
+            return cls.day
 
-def _change_last_list(tmp_path, **added):
-    """Set `added` on the saved titles; None takes it out, as in a list from before the mark."""
-    file = tmp_path / "out" / "list.json"
-    entries = json.loads(file.read_text())
-    for entry in entries:
-        if added.get(entry["title"], "") is None:
-            del entry["added"]
-        elif entry["title"] in added:
-            entry["added"] = added[entry["title"]]
-    file.write_text(json.dumps(entries))
+    monkeypatch.setattr("fel_list.__main__.date", Clock)
+    return Clock
 
 
 def _page_data(tmp_path):
@@ -50,23 +48,42 @@ def test_only_a_title_that_the_last_list_did_not_have_is_new(tmp_path, source, b
     }
 
 
-def test_the_mark_keeps_its_first_day_and_ends_after_fourteen_days(tmp_path, source, build, capsys):
-    source.title("movie/Last Day (2001)", 1, video(FEL))
-    source.title("movie/Over (2001)", 2, video(FEL))
-    source.title("movie/Older List (2001)", 3, video(FEL))
+def test_the_mark_keeps_its_first_day_and_ends_after_fourteen_days(
+    tmp_path, source, build, clock, capsys
+):
+    source.title("movie/First (2001)", 1, video(FEL))
     build()
-    changes = {"Last Day": _days_ago(13), "Over": _days_ago(14), "Older List": None}
-    _change_last_list(tmp_path, **changes)
+    source.title("movie/Second (2001)", 2, video(FEL))
+    build()
     capsys.readouterr()
 
+    clock.day = date(2027, 3, 14)
     build()
-    after = _page_data(tmp_path)
-    build()
+    last_day = _page_data(tmp_path)
     output = capsys.readouterr().out
+    clock.day = date(2027, 3, 15)
+    build()
+    over = _page_data(tmp_path)
+    build()
 
-    assert after == {"Filler": "", "Last Day": _days_ago(13), "Over": "", "Older List": ""}
-    assert _page_data(tmp_path) == after
+    assert last_day == {"Filler": "", "First": "", "Second": "2027-03-01"}
     assert "Titles new on the list since the last run: 0\n" in output
+    assert over == {"Filler": "", "First": "", "Second": ""}
+    assert _page_data(tmp_path) == over
+
+
+def test_titles_of_a_list_from_before_the_mark_are_not_new(tmp_path, source, build):
+    source.title("movie/First (2001)", 1, video(FEL))
+    build()
+    file = tmp_path / "out" / "list.json"
+    saved = json.loads(file.read_text())
+    for entry in saved:
+        del entry["added"]
+    file.write_text(json.dumps(saved))
+
+    build()
+
+    assert _page_data(tmp_path) == {"Filler": "", "First": ""}
 
 
 def test_a_film_that_gets_its_tmdb_id_later_is_not_new_again(tmp_path, source, build):
@@ -108,7 +125,7 @@ def test_films_of_a_post_that_was_hidden_for_a_day_are_not_new(tmp_path, source,
     assert news.read_text().startswith("1 title is new on the list.\n")
 
 
-def test_nothing_of_a_film_stays_once_its_line_left_the_post(tmp_path, source, build):
+def test_a_film_leaves_the_published_files_with_its_line(tmp_path, source, build):
     source.title("movie/First (2001)", 1, video(FEL))
     build(reddit=(FILLER,))
     build(reddit=(FILLER, "Gone [2002]"))

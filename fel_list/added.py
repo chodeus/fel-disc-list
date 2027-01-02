@@ -19,7 +19,7 @@ def _keys(entry: dict) -> set:
 def mark(entries: list[dict], previous: list[dict], today: date) -> list[dict]:
     """Set `added` to a new title's first day, else to ""; return the titles new in this build."""
     known = {key: entry.get("added", "") for entry in previous for key in _keys(entry)}
-    # When a removed post is back, its films were on the list before: none of them is new.
+    # A removed post brings all its films back at once: they do not count as new.
     had_post = any(_lines(entry) for entry in previous)
     just_added = []
     for entry in entries:
